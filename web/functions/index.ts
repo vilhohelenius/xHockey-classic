@@ -1,2 +1,38 @@
-// Placeholder until the Overview page exists.
-export const onRequestGet: PagesFunction = ({ request }) => Response.redirect(new URL("/teams", request.url).href, 302);
+// Overview: highlight cards computed by pipeline/highlights.py.
+import { escapeHtml, page } from "./_shared/layout.ts";
+import { logo } from "./_shared/tablePage.ts";
+import { teamColor } from "./_shared/teamColors.ts";
+
+interface Highlight {
+  section: string;
+  card: number;
+  title: string;
+  description: string;
+  link: string;
+  team: string;
+  name: string;
+  value: string;
+  detail: string;
+  through: string;
+}
+
+export const onRequestGet: PagesFunction<{ DB: D1Database }> = async ({ request, env }) => {
+  const rows = (await env.DB.prepare("SELECT * FROM highlights ORDER BY card, position").all<Highlight>()).results;
+  const renderCard = (card: number) => {
+    const entries = rows.filter((r) => r.card === card);
+    const { title, description, link } = entries[0];
+    const items = entries.map((r) => `<li style="--team:${teamColor(r.team)}">${logo(escapeHtml(r.team), 30)}
+      <span class="hl-who"><b>${escapeHtml(r.name)}</b><small>${escapeHtml(r.detail)}</small></span>
+      <span class="hl-value">${escapeHtml(r.value)}</span></li>`);
+    return `<section class="stat-card hl-card"><h3><a href="${escapeHtml(link)}">${escapeHtml(title)}</a></h3><p>${escapeHtml(description)}</p><ol>${items.join("")}</ol></section>`;
+  };
+  const sections = [...new Set(rows.map((r) => r.section))].map((section) => {
+    const cards = [...new Set(rows.filter((r) => r.section === section).map((r) => r.card))];
+    return `<h2 class="hl-heading">${escapeHtml(section)}</h2><div class="hl-grid">${cards.map(renderCard).join("")}</div>`;
+  });
+  const subtitle = rows.length ? `<p class="subtitle">Games through ${escapeHtml(rows[0].through)}</p>` : "";
+  return page(request, "Overview", "overview", `
+    <div class="page-header"><h1>Overview</h1>${subtitle}</div>
+    ${sections.join("") || '<p class="empty-note">No data yet.</p>'}
+  `);
+};

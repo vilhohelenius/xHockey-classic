@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "xg"))  # the vendored modules do "import features
 import adjust  # noqa: E402
 import features  # noqa: E402
 import outcomes  # noqa: E402
+from highlights import highlights  # noqa: E402
 
 # ev includes 5on5; all = ev + pp + pk
 STRENGTHS = ["all", "5on5", "ev", "pp", "pk"]
@@ -242,11 +243,13 @@ def season_tables(year, paths):
     goalies.insert(0, "name", goalies.id.map(lambda i: players[i][0]))
     for df in (teams, goalies):
         df.insert(0, "season", year * 10000 + year + 1)
+    teams.attrs["through"] = max(dates.values())
     return teams, goalies
 
 
 def main(years):
     results = []
+    years = sorted(years)
     for year in years:
         start = time.time()
         paths = sorted((ROOT / "data" / "pbp").glob(f"{year}02*.json"))
@@ -254,7 +257,9 @@ def main(years):
             raise SystemExit(f"no games for {year}: run pipeline/download.py first")
         results.append(season_tables(year, paths))
         print(f"{year}: {len(paths)} games in {time.time() - start:.0f}s", flush=True)
+    cards = highlights(*results[-1], results[-1][0].attrs["through"])
     with sqlite3.connect(ROOT / "data" / "xhockey.sqlite") as db:
+        cards.to_sql("highlights", db, if_exists="replace", index=False)
         for name, frames in zip(("team_stats", "goalie_stats"), zip(*results)):
             df = pd.concat(frames, ignore_index=True).fillna(0).rename(columns={"id": f"{name.split('_')[0]}_id"})
             df.round(4).to_sql(name, db, if_exists="replace", index=False)

@@ -18,6 +18,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python pipeline/download.py 2024 2025 2026    # play-by-play, cached in data/
 .venv/bin/python pipeline/aggregate.py 2024 2025 2026   # -> data/xhockey.sqlite
 .venv/bin/python tests/test_aggregate.py
+.venv/bin/python tests/test_highlights.py
 ```
 
 Web app, on the data produced above:

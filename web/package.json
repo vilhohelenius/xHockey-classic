@@ -5,7 +5,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test scripts/test-table.ts",
-    "db:local": "sqlite3 ../data/xhockey.sqlite .dump | grep -vE '^(BEGIN TRANSACTION|COMMIT|PRAGMA)' > ../data/local.sql && (echo 'DROP TABLE IF EXISTS team_stats; DROP TABLE IF EXISTS goalie_stats;'; cat ../data/local.sql) > ../data/local_d1.sql && wrangler d1 execute xhockey --local --file ../data/local_d1.sql",
+    "db:local": "sqlite3 ../data/xhockey.sqlite .dump | grep -vE '^(BEGIN TRANSACTION|COMMIT|PRAGMA)' > ../data/local.sql && (echo 'DROP TABLE IF EXISTS team_stats; DROP TABLE IF EXISTS goalie_stats; DROP TABLE IF EXISTS highlights;'; cat ../data/local.sql) > ../data/local_d1.sql && wrangler d1 execute xhockey --local --file ../data/local_d1.sql",
     "dev": "wrangler pages dev"
   },
   "devDependencies": {

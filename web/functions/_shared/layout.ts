@@ -6,6 +6,7 @@ export const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const NAV = [
+  { key: "overview", href: "/", label: `${icon("chart")}Overview` },
   { key: "teams", href: "/teams", label: `${icon("jersey")}Teams` },
   { key: "goalies", href: "/goalies", label: `${icon("mask")}Goalies` },
   { key: "glossary", href: "/glossary", label: `${icon("info")}Glossary` },
