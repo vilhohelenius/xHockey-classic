@@ -11,6 +11,17 @@ by the NHL. Data comes from the NHL's public APIs.
 Python in GitHub Actions computes aggregate tables into Cloudflare D1;
 Cloudflare Pages Functions render them.
 
+## Run locally
+
+```sh
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python pipeline/download.py 2024 2025 2026    # play-by-play, cached in data/
+.venv/bin/python pipeline/aggregate.py 2024 2025 2026   # -> data/xhockey.sqlite
+.venv/bin/python tests/test_aggregate.py
+```
+
+On macOS xgboost needs `brew install libomp`.
+
 ## Secrets
 
 No keys or IDs are committed. Use GitHub Actions secrets (`CF_ACCOUNT_ID`,

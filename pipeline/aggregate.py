@@ -1,0 +1,256 @@
+"""Play-by-play -> team and goalie aggregate tables in data/xhockey.sqlite.
+
+One row per (season, window, strength, team or goalie). Only sums are stored;
+percentages, per game and per 60 are derived when displayed.
+
+Usage: python pipeline/aggregate.py 2024 2025 2026
+"""
+import json
+import pathlib
+import sqlite3
+import sys
+import time
+
+import pandas as pd
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "xg"))  # the vendored modules do "import features"
+
+import adjust  # noqa: E402
+import features  # noqa: E402
+import outcomes  # noqa: E402
+
+STRENGTHS = ["all", "5on5", "5on4", "4on5", "other"]
+WINDOWS = {"season": None, "l10": 10, "l20": 20}
+DANGER = {"low": (0, 0.08), "med": (0.08, 0.20), "high": (0.20, 2)}
+ADJ = json.loads((ROOT / "xg" / "adjustments.json").read_text())
+
+
+def strength(code, home):
+    """situationCode (away goalie, away skaters, home skaters, home goalie) seen by one team."""
+    ag, ask, hsk, hg = (int(c) for c in str(code or "1551").zfill(4))
+    own, opp = (hsk, ask) if home else (ask, hsk)
+    if ag and hg and (own, opp) in ((5, 5), (5, 4), (4, 5)):
+        return f"{own}on{opp}"
+    return "other"
+
+
+def plays_of(d):
+    return [p for p in sorted(d["plays"], key=lambda p: p["sortOrder"])
+            if p["periodDescriptor"]["periodType"] != "SO" and p["periodDescriptor"]["number"] <= 4]
+
+
+def ice_time(d):
+    """Seconds by (team, strength) and (goalie, strength).
+
+    ponytail: time between two events counts for the later event's situationCode, and for the goalie
+    last (or first, at period start) seen facing a shot. Off by seconds; exact once shifts are loaded.
+    """
+    home, away = d["homeTeam"]["id"], d["awayTeam"]["id"]
+    teams, goalies = {}, {}
+    plays = plays_of(d)
+    net = {}  # team -> goalie currently in its net
+
+    def defender(p):
+        det = p.get("details", {})
+        if p["typeDescKey"] in features.SHOT_EVENTS and det.get("goalieInNetId"):
+            return (away if det["eventOwnerTeamId"] == home else home), det["goalieInNetId"]
+
+    for p in plays:  # starters
+        if hit := defender(p):
+            net.setdefault(*hit)
+    prev, period = 0, None
+    for i, p in enumerate(plays):
+        number = p["periodDescriptor"]["number"]
+        if number != period:
+            prev, period = 0, number
+            seen = {}
+            for q in plays[i:]:
+                if q["periodDescriptor"]["number"] != number:
+                    break
+                if hit := defender(q):
+                    seen.setdefault(*hit)
+            net.update(seen)
+        if hit := defender(p):
+            net[hit[0]] = hit[1]
+        now = features._sec(p["timeInPeriod"])
+        dt, prev = now - prev, now
+        if dt <= 0:
+            continue
+        code = str(p.get("situationCode") or "1551").zfill(4)
+        for team, is_home in ((home, True), (away, False)):
+            s = strength(code, is_home)
+            teams[team, s] = teams.get((team, s), 0) + dt
+            if int(code[3 if is_home else 0]) and team in net:
+                goalies[net[team], s] = goalies.get((net[team], s), 0) + dt
+    return teams, goalies
+
+
+def score_shots(paths):
+    """features.build rows with all model outputs and actual outcomes attached."""
+    shots = features.build(paths)
+    pred = outcomes.predict(shots)
+    from xgboost import XGBClassifier
+
+    goalie = XGBClassifier(enable_categorical=True)
+    goalie.load_model(ROOT / "xg" / "model_goalie.json")
+    cats = json.loads((ROOT / "xg" / "model_meta.json").read_text())["categories"]
+    pred["xg_goalie"] = goalie.predict_proba(outcomes.matrix(shots, cats))[:, 1]
+    pred["xg_flurry"] = adjust.flurry_xg(shots, pred.xg)
+    return shots.join(pred.drop(columns=["gameId", "eventId"]))
+
+
+def game_rows(d, shots):
+    """Long-format stats of one game: (team rows, goalie rows) as lists of (key, strength, {stat: value})."""
+    home, away = d["homeTeam"]["id"], d["awayTeam"]["id"]
+    other = {home: away, away: home}
+    scored = {r.eventId: r for r in shots.itertuples()}
+    labels = {e: o for _, e, o, _ in outcomes.game_labels(d, shots)}
+    teams, goalies = [], []
+
+    def add(rows, key, code, is_home, stats):
+        rows.append((key, strength(code, is_home), stats))
+
+    def both(owner, code, stats):
+        """stats are written as <name>_for for the acting team and <name>_against for the other."""
+        for team, side in ((owner, "for"), (other[owner], "against")):
+            add(teams, team, code, team == home, {f"{k}_{side}": v for k, v in stats.items()})
+
+    score = {home: 0, away: 0}
+    for p in plays_of(d):
+        typ, det, code = p["typeDescKey"], p.get("details", {}), p.get("situationCode")
+        owner = det.get("eventOwnerTeamId")
+        if owner not in other:
+            continue
+        if (typ in features.SHOT_EVENTS or typ == "blocked-shot") and strength(code, owner == home) == "5on5":
+            diff = score[owner] - score[other[owner]]  # shooter's view, before this event
+            weighted = {"sv_corsi": adjust.weight(ADJ, "corsi", owner == home, diff)}
+            if typ != "blocked-shot":
+                weighted["sv_fenwick"] = adjust.weight(ADJ, "fenwick", owner == home, diff)
+                if (r := scored.get(p["eventId"])) is not None:
+                    weighted["sv_xg"] = r.xg * adjust.weight(ADJ, "xg", owner == home, diff)
+            both(owner, code, weighted)
+        if typ == "goal":
+            score[owner] += 1
+        if typ == "blocked-shot":  # owner = shooting team
+            # teammate blocks are attempts, but NHL does not count them as blocked shots
+            both(owner, code, {"attempts": 1, "blocked": int(det.get("reason") == "blocked")})
+        elif typ == "faceoff":
+            both(owner, code, {"faceoffs_won": 1})
+        elif typ in ("hit", "takeaway"):
+            both(owner, code, {f"{typ}s": 1})
+        elif typ == "giveaway":
+            both(owner, code, {"giveaways": 1, "dzone_giveaways": int(det.get("zoneCode") == "D")})
+        elif typ == "penalty":
+            both(owner, code, {"penalties": 1, "pim": det.get("duration", 0)})
+        if typ not in features.SHOT_EVENTS:
+            continue
+
+        goal, on_goal = int(typ == "goal"), int(typ != "missed-shot")
+        stats = {"attempts": 1, "unblocked": 1, "sog": on_goal, "missed": 1 - on_goal, "goals": goal}
+        is_home = owner == home
+        r = scored.get(p["eventId"])  # missing when the event has no coordinates
+        if r is not None:
+            stats |= {"xg": r.xg, "xg_flurry": r.xg_flurry, "x_on_goal": r.x_on_goal,
+                      "x_rebound_xg": r.x_reb_xg, "created_xg": r.created_xg,
+                      "rebound_shots": r.rebound}
+            for name, (lo, hi) in DANGER.items():
+                if lo <= r.xg < hi:
+                    stats |= {f"{name}_shots": 1, f"{name}_goals": goal, f"{name}_xg": r.xg}
+            for c in outcomes.CLASSES:
+                stats[f"x_{c}"] = getattr(r, f"x_{c}")
+            if p["eventId"] in labels:
+                stats[labels[p["eventId"]]] = 1
+        both(owner, code, stats)
+
+        gid = det.get("goalieInNetId")
+        if gid and r is not None:  # empty-net attempts have no goalie
+            g = {"unblocked": 1, "sog": on_goal, "goals": goal, "x_rebound": r.x_rebound, "x_froze": r.x_froze}
+            if p["eventId"] in labels:
+                g[labels[p["eventId"]]] = 1
+            if on_goal and not r.emptyNet:
+                g |= {"gsax_shots": 1, "gsax_goals": goal, "xga": r.xg_goalie}
+                for name, (lo, hi) in DANGER.items():
+                    if lo <= r.xg_goalie < hi:
+                        g |= {f"{name}_shots": 1, f"{name}_goals": goal, f"{name}_xg": r.xg_goalie}
+            add(goalies, gid, code, not is_home, g)
+
+    team_toi, goalie_toi = ice_time(d)
+    teams += [(t, s, {"toi": v}) for (t, s), v in team_toi.items()]
+    goalies += [(g, s, {"toi": v}) for (g, s), v in goalie_toi.items()]
+    return teams, goalies
+
+
+def frame(rows, game_id):
+    return pd.DataFrame([{"id": k, "gameId": game_id, "strength": s, **v} for k, s, v in rows])
+
+
+def windows(per_game, dates):
+    """per_game: columns id, gameId, strength, stats. Returns season/L10/L20 sums for all strengths."""
+    stats = [c for c in per_game.columns if c not in ("id", "gameId", "strength")]
+    base = per_game.fillna({c: 0 for c in stats}).groupby(["id", "gameId", "strength"])[stats].sum()
+    total = base.groupby(level=["id", "gameId"]).sum()
+    total["strength"] = "all"
+    long = pd.concat([base.reset_index(), total.reset_index()], ignore_index=True)
+
+    games = long[["id", "gameId"]].drop_duplicates()
+    games = games.assign(date=games.gameId.map(dates)).sort_values(["id", "date", "gameId"])
+    out = []
+    for window, n in WINDOWS.items():
+        picked = games if n is None else games.groupby("id").tail(n)
+        sums = long.merge(picked[["id", "gameId"]]).groupby(["id", "strength"])[stats].sum()
+        full = pd.MultiIndex.from_product([picked.id.unique(), STRENGTHS], names=["id", "strength"])
+        sums = sums.reindex(full, fill_value=0).reset_index()
+        sums["gp"] = sums.id.map(picked.groupby("id").size())
+        sums.insert(0, "window", window)
+        out.append(sums)
+    return pd.concat(out, ignore_index=True)
+
+
+def season_tables(year, paths):
+    shots = score_shots(paths)
+    by_game = dict(tuple(shots.groupby("gameId")))
+    team_rows, goalie_rows, dates, abbrev, players, last_team = [], [], {}, {}, {}, {}
+    for path in paths:
+        d = json.loads(path.read_text())
+        gid = d["id"]
+        dates[gid] = d["gameDate"]
+        for side in ("homeTeam", "awayTeam"):
+            abbrev[d[side]["id"]] = d[side]["abbrev"]
+        for p in d["rosterSpots"]:
+            players[p["playerId"]] = (f"{p['firstName']['default']} {p['lastName']['default']}", p.get("headshot"))
+            if dates[gid] >= last_team.get(p["playerId"], ("",))[0]:
+                last_team[p["playerId"]] = (dates[gid], p["teamId"])
+        t, g = game_rows(d, by_game.get(gid, shots.iloc[:0]))
+        team_rows.append(frame(t, gid))
+        goalie_rows.append(frame(g, gid))
+
+    teams = windows(pd.concat(team_rows, ignore_index=True), dates)
+    goalies = windows(pd.concat(goalie_rows, ignore_index=True), dates)
+    teams.insert(0, "abbrev", teams.id.map(abbrev))
+    goalies.insert(0, "headshot", goalies.id.map(lambda i: players[i][1]))
+    goalies.insert(0, "team", goalies.id.map(lambda i: abbrev[last_team[i][1]]))
+    goalies.insert(0, "name", goalies.id.map(lambda i: players[i][0]))
+    for df in (teams, goalies):
+        df.insert(0, "season", year * 10000 + year + 1)
+    return teams, goalies
+
+
+def main(years):
+    results = []
+    for year in years:
+        start = time.time()
+        paths = sorted((ROOT / "data" / "pbp").glob(f"{year}02*.json"))
+        if not paths:
+            raise SystemExit(f"no games for {year}: run pipeline/download.py first")
+        results.append(season_tables(year, paths))
+        print(f"{year}: {len(paths)} games in {time.time() - start:.0f}s", flush=True)
+    with sqlite3.connect(ROOT / "data" / "xhockey.sqlite") as db:
+        for name, frames in zip(("team_stats", "goalie_stats"), zip(*results)):
+            df = pd.concat(frames, ignore_index=True).fillna(0).rename(columns={"id": f"{name.split('_')[0]}_id"})
+            df.round(4).to_sql(name, db, if_exists="replace", index=False)
+            print(name, df.shape)
+
+
+if __name__ == "__main__":
+    main([int(a) for a in sys.argv[1:]])
