@@ -1,19 +1,29 @@
 // URL parameters -> filter state, sorting and number formatting. Pure, so it can be tested with node.
-import { TEAM_TABS, type Column, type Format, type Row, type Side, type TeamTab, type View } from "./stats.ts";
+import { GOALIE_TABS, TEAM_TABS, type Column, type Format, type Row, type Side, type Tab, type View } from "./stats.ts";
 
 export const STRENGTHS = { all: "All strengths", "5on5": "5on5", ev: "Even strength", pp: "Power play", pk: "Penalty kill" };
 export const WINDOWS = { season: "Season", l10: "L10", l20: "L20" };
 export const VIEWS = { total: "Total", game: "Per game", p60: "Per 60" };
 
+/** What differs between the stat pages. */
+export interface Spec {
+  tabs: Record<string, Tab>;
+  strength: string;
+}
+
+export const TEAMS: Spec = { tabs: TEAM_TABS, strength: "5on5" };
+export const GOALIES: Spec = { tabs: GOALIE_TABS, strength: "all" };
+
 export interface State {
+  spec: Spec;
   season: number;
   strength: string;
   window: string;
   view: View;
-  tab: TeamTab;
+  tab: string;
   side: Side;
   teams: string[];
-  mingp: number;
+  mingp: number | null; // null = the page's default
   sort: string;
   dir: "asc" | "desc";
 }
@@ -22,24 +32,27 @@ function pick<T extends string>(value: string | null, allowed: object, fallback:
   return value !== null && Object.hasOwn(allowed, value) ? (value as T) : fallback;
 }
 
-export function parseState(q: URLSearchParams, seasons: number[]): State {
-  const tab = pick<TeamTab>(q.get("tab"), TEAM_TABS, "overview");
+export function parseState(q: URLSearchParams, seasons: number[], spec: Spec = TEAMS): State {
+  const tab = pick(q.get("tab"), spec.tabs, "overview");
   const side = pick<Side>(q.get("side"), { for: 1, against: 1 }, "for");
-  const columns = TEAM_TABS[tab].columns(side);
+  const { sided, sort: defaultSort, columns: columnsFor } = spec.tabs[tab];
+  const columns = columnsFor(side);
   // Sided tabs store sort keys without the side so For/Against keeps the same column.
-  const fallbackSort = TEAM_TABS[tab].sided ? `${TEAM_TABS[tab].sort}_${side}` : TEAM_TABS[tab].sort;
-  let sort = (q.get("sort") ?? "").replace(/_(for|against)$/, TEAM_TABS[tab].sided ? `_${side}` : "_$1");
+  const fallbackSort = sided ? `${defaultSort}_${side}` : defaultSort;
+  let sort = (q.get("sort") ?? "").replace(/_(for|against)$/, sided ? `_${side}` : "_$1");
   if (sort !== "name" && !columns.some((c) => c.key === sort)) sort = fallbackSort;
   const season = Number(q.get("season"));
+  const mingp = q.get("mingp");
   return {
+    spec,
     season: seasons.includes(season) ? season : seasons[0],
-    strength: pick(q.get("strength"), STRENGTHS, "5on5"),
+    strength: pick(q.get("strength"), STRENGTHS, spec.strength),
     window: pick(q.get("window"), WINDOWS, "season"),
     view: pick<View>(q.get("view"), VIEWS, "total"),
     tab,
     side,
     teams: q.getAll("team").filter((t) => /^[A-Z]{3}$/.test(t)),
-    mingp: Math.max(0, Math.floor(Number(q.get("mingp")) || 0)),
+    mingp: mingp ? Math.max(0, Math.floor(Number(mingp) || 0)) : null,
     sort,
     dir: pick(q.get("dir"), { asc: 1, desc: 1 }, sort === "name" ? "asc" : "desc"),
   };
@@ -48,7 +61,7 @@ export function parseState(q: URLSearchParams, seasons: number[]): State {
 /** Query string for a state with some values changed. Defaults are left out to keep links short. */
 export function href(state: State, change: Partial<State>, seasons: number[]): string {
   const next = { ...state, ...change };
-  const base = parseState(new URLSearchParams({ tab: next.tab, side: next.side }), seasons);
+  const base = parseState(new URLSearchParams({ tab: next.tab, side: next.side }), seasons, next.spec);
   const q = new URLSearchParams();
   for (const key of ["season", "strength", "window", "view", "tab", "side", "mingp", "sort", "dir"] as const) {
     if (next[key] !== base[key] || (key === "tab" && next.tab !== "overview") || (key === "side" && next.side !== "for")) {
@@ -63,7 +76,7 @@ export function href(state: State, change: Partial<State>, seasons: number[]): s
 export function sortRows(rows: Row[], column: Column | undefined, view: View, dir: "asc" | "desc"): Row[] {
   const sign = dir === "asc" ? 1 : -1;
   return [...rows].sort((a, b) => {
-    const name = String(a.abbrev).localeCompare(String(b.abbrev));
+    const name = String(a.name ?? a.abbrev).localeCompare(String(b.name ?? b.abbrev));
     if (!column) return sign * name;
     const x = column.value(a, view);
     const y = column.value(b, view);
@@ -80,6 +93,7 @@ export function formatValue(value: number | null, format: Format, view: View): s
     const s = Math.round(value);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
+  if (format === "rate") return value.toFixed(2);
   if (view !== "total") return value.toFixed(2);
   return format === "int" ? String(Math.round(value)) : value.toFixed(1);
 }

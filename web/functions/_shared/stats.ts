@@ -4,7 +4,7 @@
 export type Row = Record<string, number | string>;
 export type View = "total" | "game" | "p60";
 export type Side = "for" | "against";
-export type Format = "int" | "count" | "num" | "pct" | "time";
+export type Format = "int" | "count" | "num" | "pct" | "time" | "rate";
 
 export interface Column {
   key: string;
@@ -130,6 +130,63 @@ const OTHER: Column[] = [
   count("pim_for", "PIM", "Penalty minutes."),
 ];
 
+// Goalies. xG here is the goalie model's, on shots on goal; empty net shots have no goalie.
+const GOALIE_XG = "Expected goals against from the goalie model: the summed goal probability of the shots on goal faced.";
+const GSAX_HELP = "Goals saved above expected: xGA minus goals allowed. Positive is better than an average goalie facing the same shots.";
+
+function savePct(key: string, label: string, help: string, shots: string, goals: string): Column {
+  return { key, label, help, format: "pct", value: (r) => (n(r, shots) > 0 ? 100 * (1 - n(r, goals) / n(r, shots)) : null) };
+}
+
+function gsax(key: string, label: string, help: string, xga: string, goals: string): Column {
+  return { key, label, help, format: "num", value: (r, view) => scaled(n(r, xga) - n(r, goals), r, view) };
+}
+
+const GOALIE_OVERVIEW: Column[] = [
+  GP, TOI,
+  count("sog", "SA", "Shots on goal faced."),
+  count("goals", "GA", "Goals allowed. Shootouts and empty net goals are excluded."),
+  savePct("sv_pct", "SV%", "Save percentage: share of shots on goal stopped.", "sog", "goals"),
+  xg("xga", "xGA", GOALIE_XG),
+  gsax("gsax", "GSAx", GSAX_HELP, "xga", "gsax_goals"),
+  {
+    key: "gsax60", label: "GSAx/60", help: "Goals saved above expected per 60 minutes, whatever view is selected.", format: "rate",
+    value: (r) => (n(r, "toi") > 0 ? ((n(r, "xga") - n(r, "gsax_goals")) * 3600) / n(r, "toi") : null),
+  },
+];
+
+const GOALIE_DANGER: Column[] = [
+  GP,
+  ...DANGER.flatMap(([d, short]) => {
+    const range = { high: "at least 0.20", med: "from 0.08 up to 0.20", low: "below 0.08" }[d];
+    const what = `shots on goal with xG ${range}`;
+    return [
+      count(`${d}_shots`, `${short} SA`, `Faced ${what}.`),
+      count(`${d}_goals`, `${short} GA`, `Goals allowed on ${what}.`),
+      savePct(`${d}_sv_pct`, `${short} SV%`, `Save percentage on ${what}.`, `${d}_shots`, `${d}_goals`),
+      gsax(`${d}_gsax`, `${short} GSAx`, `Goals saved above expected on ${what}.`, `${d}_xg`, `${d}_goals`),
+    ];
+  }),
+];
+
+const REBOUNDS: Column[] = [
+  GP,
+  count("unblocked", "Unbl", `Faced ${FENWICK}.`),
+  count("rebound", "Reb", "Actual: attempts faced that did not score and led to another shot within 3 seconds. Lower is better."),
+  xg("x_rebound", "xReb", "Expected rebounds from the shots faced, from the shot outcome model."),
+  count("froze", "Froze", "Actual: attempts the goalie froze (no 1 second limit, unlike MoneyPuck)."),
+  xg("x_froze", "xFroze", "Expected freezes from the shots faced, from the shot outcome model."),
+  count("stopped", "Stop", "Attempts faced that ended in another stoppage."),
+  count("cont_in", "In zone", "Attempts faced after which play stayed in the goalie's defensive zone."),
+  count("cont_out", "Out zone", "Attempts faced after which play left the goalie's defensive zone."),
+];
+
+export const GOALIE_TABS = {
+  overview: { label: "Overview", sided: false, sort: "gsax", columns: (_: Side) => GOALIE_OVERVIEW },
+  danger: { label: "Danger", sided: false, sort: "high_gsax", columns: (_: Side) => GOALIE_DANGER },
+  rebounds: { label: "Rebounds & freeze", sided: false, sort: "froze", columns: (_: Side) => REBOUNDS },
+};
+
 export const TEAM_TABS = {
   overview: { label: "Overview", sided: false, sort: "xgf_pct", columns: (_: Side) => OVERVIEW },
   chances: { label: "Chances", sided: true, sort: "high_xg", columns: chances },
@@ -137,4 +194,10 @@ export const TEAM_TABS = {
   outcomes: { label: "Outcomes", sided: true, sort: "created_xg", columns: outcomes },
   other: { label: "Other", sided: false, sort: "fo_pct", columns: (_: Side) => OTHER },
 };
-export type TeamTab = keyof typeof TEAM_TABS;
+
+export interface Tab {
+  label: string;
+  sided: boolean;
+  sort: string;
+  columns: (side: Side) => Column[];
+}

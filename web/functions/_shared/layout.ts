@@ -7,6 +7,7 @@ export const escapeHtml = (text: string) =>
 
 const NAV = [
   { key: "teams", href: "/teams", label: `${icon("jersey")}Teams` },
+  { key: "goalies", href: "/goalies", label: `${icon("mask")}Goalies` },
   { key: "glossary", href: "/glossary", label: `${icon("info")}Glossary` },
 ];
 

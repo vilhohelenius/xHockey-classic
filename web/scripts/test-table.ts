@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TEAM_TABS } from "../functions/_shared/stats.ts";
-import { formatValue, href, parseState, sortRows } from "../functions/_shared/table.ts";
+import { GOALIE_TABS, TEAM_TABS } from "../functions/_shared/stats.ts";
+import { formatValue, GOALIES, href, parseState, sortRows } from "../functions/_shared/table.ts";
 
 const seasons = [20262027, 20252026];
 const rows = [
@@ -44,4 +44,17 @@ test("formatting", () => {
   assert.equal(formatValue(3725, "time", "total"), "62:05");
   assert.equal(formatValue(2.5, "int", "game"), "2.50");
   assert.equal(formatValue(27, "count", "p60"), "27");
+});
+
+test("goalie columns and defaults", () => {
+  const row = { gp: 2, toi: 7200, sog: 50, goals: 4, xga: 6, gsax_goals: 4 };
+  const col = (key: string) => GOALIE_TABS.overview.columns("for").find((c) => c.key === key)!;
+  assert.equal(col("sv_pct").value(row, "total"), 92);
+  assert.equal(col("gsax").value(row, "total"), 2);
+  assert.equal(col("gsax60").value(row, "game"), 1);
+  const state = parseState(new URLSearchParams("mingp="), seasons, GOALIES);
+  assert.deepEqual([state.strength, state.sort, state.mingp], ["all", "gsax", null]);
+  const none = parseState(new URLSearchParams("mingp=0&tab=danger&strength=5on5"), seasons, GOALIES);
+  assert.equal(none.mingp, 0);
+  assert.deepEqual(parseState(new URLSearchParams(href(none, {}, seasons)), seasons, GOALIES), none);
 });
