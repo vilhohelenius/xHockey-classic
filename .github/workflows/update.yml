@@ -1,0 +1,64 @@
+# Daily: new games -> aggregate tables -> D1 -> deploy the site.
+name: Update data and deploy
+
+on:
+  schedule:
+    - cron: "17 10 * * *" # after the last North American games; GitHub may start it late
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update # two syncs at once would collide in D1
+
+env:
+  SEASONS: "2024 2025 2026" # season start years; add a new one after its first games
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: pip install -r requirements.txt
+      - run: npm ci
+        working-directory: web
+
+      # Downloaded games never change, so keep them between runs.
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/pbp
+          key: pbp-${{ github.run_id }}
+          restore-keys: pbp-
+      - run: python pipeline/download.py $SEASONS
+      - uses: actions/cache/save@v4
+        with:
+          path: data/pbp
+          key: pbp-${{ github.run_id }}
+
+      - run: python pipeline/aggregate.py $SEASONS
+      - run: python tests/test_aggregate.py && python tests/test_highlights.py
+      - run: npm run typecheck && npm test
+        working-directory: web
+
+      - name: Sync D1 and deploy
+        working-directory: web
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          D1_ID: ${{ secrets.CF_D1_DATABASE_ID }}
+        run: |
+          sed -i "s/REPLACE_WITH_CF_D1_DATABASE_ID/$D1_ID/" wrangler.toml
+          npm run db:remote
+          npx wrangler pages project list | grep -qw xhockey || npx wrangler pages project create xhockey --production-branch main
+          npx wrangler pages deploy --branch main

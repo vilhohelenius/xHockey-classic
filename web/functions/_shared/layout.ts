@@ -5,6 +5,9 @@ export const icon = (name: string) => `<svg class="ic" aria-hidden="true"><use h
 export const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// Crossed sticks as the "x" of xHockey, with a puck between the blades.
+const LOGO = `<span class="logo" role="img" aria-label="xHockey"><svg viewBox="20 18 70 82" aria-hidden="true"><path d="M28 24L47.8 51.4M62.1 71.1L70 82H86M82 24L40 82H24"/><ellipse cx="55" cy="92" rx="11" ry="5.5"/></svg><span aria-hidden="true">HOCKEY</span></span>`;
+
 const NAV = [
   { key: "overview", href: "/", label: `${icon("chart")}Overview` },
   { key: "teams", href: "/teams", label: `${icon("jersey")}Teams` },
@@ -25,6 +28,7 @@ export function page(request: Request, title: string, activePage: string, conten
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Instrument+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <meta name="theme-color" content="#0D0D0F">
 </head>
 <body>
@@ -32,7 +36,7 @@ export function page(request: Request, title: string, activePage: string, conten
   <div id="backdrop" class="backdrop"></div>
   <nav id="sidebar" class="sidebar" aria-label="Main menu">
     <div class="sidebar-header">
-      <a class="brand" href="/">xHockey</a>
+      <a class="brand" href="/">${LOGO}</a>
       <button id="sidebar-close" class="icon-btn" aria-label="Close menu">${icon("close")}</button>
     </div>
     <ul class="nav-list">${links}</ul>
@@ -45,7 +49,7 @@ export function page(request: Request, title: string, activePage: string, conten
   <div class="main-column">
     <header class="topbar">
       <button id="sidebar-open" class="icon-btn" aria-label="Open menu">${icon("menu")}</button>
-      <span class="topbar-title">xHockey</span>
+      <a class="topbar-title" href="/">${LOGO}</a>
     </header>
     <main>
       ${content}
