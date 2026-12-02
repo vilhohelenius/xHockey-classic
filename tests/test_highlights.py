@@ -18,13 +18,16 @@ def test_cards():
     teams = table([(1, {**team, "abbrev": "AAA", "goals_for": 70}), (2, {**team, "abbrev": "BBB", "goals_for": 30})])
     goalie = dict(team="AAA", gp=10, xga=30.0, gsax_goals=20, rebound=5, x_rebound=8.0, unblocked=300)
     goalies = table([(7, {**goalie, "name": "Good"}), (8, {**goalie, "name": "Rare", "gp": 1, "xga": 90.0})])
-    out = highlights(teams, goalies, "2026-12-01")
+    skater = dict(team="AAA", gp=10, goals=9, xg=4.0)
+    skaters = table([(11, {**skater, "name": "Sniper"}), (12, {**skater, "name": "Snake", "goals": 1})])
+    out = highlights(teams, goalies, skaters, "2026-12-01")
     by = {t: g for t, g in out.groupby("title")}
     assert list(by["Hot finishing"].name) == ["AAA", "BBB"] and by["Hot finishing"].value.iloc[0] == "+20.0"
     assert by["Cold finishing"].name.iloc[0] == "BBB"
     assert list(by["Goalies above expected"].name) == ["Good"]  # under the minimum games is left out
     assert list(by["Results ahead of play"].name) == ["AAA"] and list(by["Play ahead of results"].name) == ["BBB"]
-    assert list(dict.fromkeys(out.section)) == ["Teams this season", "Goalies this season"]
+    assert list(dict.fromkeys(out.section)) == ["Teams this season", "Skaters this season", "Goalies this season"]
+    assert by["Hot shooters"].name.iloc[0] == "Sniper" and by["Cold shooters"].value.iloc[0] == "-3.0"
     assert "Trending up" not in by  # no change between the windows
 
 

@@ -28,6 +28,24 @@ def test_windows_even_strength_includes_5on5():
     assert toi.to_dict() == {"all": 115, "5on5": 100, "ev": 110, "pp": 5, "pk": 0}
 
 
+def test_skaters_against_boxscore():
+    """Games played and individual counts of sampled games match the NHL boxscore."""
+    columns = {"goals": "goals", "sog": "sog", "hits": "hits", "blocks": "blockedShots", "pim": "pim"}
+    for path in sorted((ROOT / "data" / "pbp").glob("202502*.json"))[::130]:
+        d = json.loads(path.read_text())
+        s = a.frame(a.skater_rows(d, a.score_shots([path])), d["id"]).groupby("id").sum(numeric_only=True)
+        box = get(f"https://api-web.nhle.com/v1/gamecenter/{d['id']}/boxscore")["playerByGameStats"]
+        players = [p for side in box.values() for group in ("forwards", "defense") for p in side[group]]
+        assert set(s.index) >= {p["playerId"] for p in players}, d["id"]
+        extra = set(s.index) - {p["playerId"] for p in players}
+        assert not extra, (d["id"], "dressed but not in boxscore", extra)
+        for p in players:
+            mine = s.loc[p["playerId"]]
+            assert mine.a1 + mine.a2 == p["assists"], (d["id"], p["playerId"], "assists")
+            for ours, theirs in columns.items():
+                assert mine[ours] == p[theirs], (d["id"], p["playerId"], ours, mine[ours], p[theirs])
+
+
 def test_golden_xg():
     gold = pd.read_csv(ROOT / "tests" / "golden_2024020001.csv")
     shots = a.score_shots([ROOT / "data" / "pbp" / "2024020001.json"])

@@ -181,6 +181,58 @@ const REBOUNDS: Column[] = [
   count("cont_out", "Out zone", "Attempts faced after which play left the goalie's defensive zone."),
 ];
 
+// Skaters: individual numbers only. Ice time and on-ice stats need shift data (not loaded yet).
+const sum = (key: string, label: string, help: string, keys: string[], format: Format = "int"): Column =>
+  ({ key, label, help, format, value: (r, view) => scaled(keys.reduce((total, k) => total + n(r, k), 0), r, view) });
+const IXG = "Individual expected goals: the summed goal probability of the player's own unblocked attempts.";
+
+const SKATER_OVERVIEW: Column[] = [
+  GP,
+  count("goals", "G", "Goals. Shootouts are excluded."),
+  sum("assists", "A", "Assists, primary and secondary.", ["a1", "a2"]),
+  sum("points", "P", "Points: goals and assists.", ["goals", "a1", "a2"]),
+  count("a1", "A1", "Primary assists."),
+  count("a2", "A2", "Secondary assists."),
+  count("sog", "SOG", "Shots on goal."),
+  { key: "sh_pct", label: "S%", help: "Shooting percentage: goals per shot on goal.", format: "pct",
+    value: (r) => (n(r, "sog") > 0 ? (100 * n(r, "goals")) / n(r, "sog") : null) },
+  xg("xg", "ixG", IXG),
+  gsax("gax", "G-ixG", "Goals minus individual expected goals. Positive means scoring more than an average shooter would from the same chances.", "goals", "xg"),
+];
+
+const SKATER_SHOOTING: Column[] = [
+  GP,
+  count("attempts", "iCF", `The player's ${CORSI}.`),
+  count("unblocked", "iFF", `The player's ${FENWICK}.`),
+  count("missed", "Missed", "Attempts that missed the net."),
+  count("blocked", "Blocked", "The player's attempts that were blocked."),
+  ...DANGER.flatMap(([d, short, help]) => [
+    count(`${d}_shots`, `${short} shots`, `${help} The player's unblocked attempts.`),
+    count(`${d}_goals`, `${short} G`, `${help} Goals scored.`),
+  ]),
+  count("rebound_shots", "Reb shots", "The player's attempts that were rebounds."),
+  xg("created_xg", "Created xG", "xG of non-rebound shots plus the expected xG of the rebounds all shots create. Indicative only."),
+];
+
+const SKATER_OTHER: Column[] = [
+  GP,
+  share("fo_pct", "FO%", "Share of faceoffs won.", "faceoffs_won", "faceoffs_lost"),
+  sum("faceoffs", "FO", "Faceoffs taken.", ["faceoffs_won", "faceoffs_lost"]),
+  count("hits", "Hits", "Hits delivered."),
+  count("blocks", "Blocks", "Opponents' shot attempts blocked."),
+  count("takeaways", "Take", "Takeaways. Recorded by hand and varies between arenas."),
+  count("giveaways", "Give", "Giveaways. Recorded by hand and varies between arenas."),
+  count("penalties", "Pen", "Penalties taken."),
+  count("penalties_drawn", "Drawn", "Penalties drawn."),
+  count("pim", "PIM", "Penalty minutes."),
+];
+
+export const SKATER_TABS = {
+  overview: { label: "Overview", sided: false, sort: "points", columns: (_: Side) => SKATER_OVERVIEW },
+  shooting: { label: "Shooting", sided: false, sort: "attempts", columns: (_: Side) => SKATER_SHOOTING },
+  other: { label: "Other", sided: false, sort: "hits", columns: (_: Side) => SKATER_OTHER },
+};
+
 export const GOALIE_TABS = {
   overview: { label: "Overview", sided: false, sort: "gsax", columns: (_: Side) => GOALIE_OVERVIEW },
   danger: { label: "Danger", sided: false, sort: "high_gsax", columns: (_: Side) => GOALIE_DANGER },

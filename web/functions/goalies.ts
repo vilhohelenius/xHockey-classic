@@ -1,6 +1,6 @@
 import { escapeHtml } from "./_shared/layout.ts";
 import { GOALIES } from "./_shared/table.ts";
-import { logo, tablePage } from "./_shared/tablePage.ts";
+import { logo, playerName, tablePage } from "./_shared/tablePage.ts";
 
 export const onRequestGet = tablePage({
   ...GOALIES,
@@ -14,5 +14,5 @@ export const onRequestGet = tablePage({
   },
   team: (row) => String(row.team),
   nameCell: (row) =>
-    `<span class="team-cell"><span title="${escapeHtml(String(row.team))}">${logo(escapeHtml(String(row.team)), 26)}<span class="sr-only">${escapeHtml(String(row.team))}</span></span>${escapeHtml(String(row.name))}</span>`,
+    `<span class="team-cell"><span title="${escapeHtml(String(row.team))}">${logo(escapeHtml(String(row.team)), 26)}<span class="sr-only">${escapeHtml(String(row.team))}</span></span>${playerName(String(row.name))}</span>`,
 });

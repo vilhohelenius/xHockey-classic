@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOALIE_TABS, TEAM_TABS } from "../functions/_shared/stats.ts";
-import { formatValue, GOALIES, href, parseState, sortRows } from "../functions/_shared/table.ts";
+import { GOALIE_TABS, SKATER_TABS, TEAM_TABS } from "../functions/_shared/stats.ts";
+import { formatValue, GOALIES, href, matches, SKATERS, parseState, shortName, sortRows } from "../functions/_shared/table.ts";
 
 const seasons = [20262027, 20252026];
 const rows = [
@@ -57,4 +57,19 @@ test("goalie columns and defaults", () => {
   const none = parseState(new URLSearchParams("mingp=0&tab=danger&strength=5on5"), seasons, GOALIES);
   assert.equal(none.mingp, 0);
   assert.deepEqual(parseState(new URLSearchParams(href(none, {}, seasons)), seasons, GOALIES), none);
+});
+
+test("skater columns and filters", () => {
+  const row = { name: "Tim Stützle", position: "C", gp: 2, goals: 3, a1: 1, a2: 2, xg: 2 };
+  const col = (key: string) => SKATER_TABS.overview.columns("for").find((c) => c.key === key)!;
+  assert.deepEqual([col("points").value(row, "total"), col("points").value(row, "game"), col("gax").value(row, "total")], [6, 3, 1]);
+  const state = parseState(new URLSearchParams("pos=F&q=stutz&view=p60"), seasons, SKATERS);
+  assert.equal(state.view, "total");
+  assert.ok(matches(row, state));
+  assert.ok(!matches({ ...row, position: "D" }, state));
+  assert.deepEqual(parseState(new URLSearchParams(href(state, {}, seasons)), seasons, SKATERS), state);
+});
+
+test("short names", () => {
+  assert.deepEqual(["Connor McDavid", "J.T. Miller", "James van Riemsdyk"].map(shortName), ["C. McDavid", "J.T. Miller", "J. van Riemsdyk"]);
 });

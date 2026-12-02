@@ -15,8 +15,8 @@ def share(df, name):
     return 100 * df[f"{name}_for"] / (df[f"{name}_for"] + df[f"{name}_against"])
 
 
-def highlights(teams, goalies, through):
-    """teams, goalies: one season of the aggregate tables (id column still called "id")."""
+def highlights(teams, goalies, skaters, through):
+    """teams, goalies, skaters: one season of the aggregate tables (id column still called "id")."""
     rows = []
 
     def card(title, description, link, source, values, text, detail, largest=True):
@@ -58,6 +58,16 @@ def highlights(teams, goalies, through):
     danger = five.high_shots_for / five.toi * 3600
     card("Most high danger chances", "High danger attempts per 60 minutes at 5on5.", "/teams?tab=chances&view=p60",
          five, danger, "{:.2f}", lambda _, r: f"{r.high_shots_for:.0f} in {r.gp:.0f} GP")
+
+    section = "Skaters this season"
+    skater = pick(skaters, "season", "all")
+    finishing = skater.goals - skater.xg
+    scored = lambda _, r: f"{r.goals:.0f} goals, {r.xg:.1f} expected"
+    for title, largest in (("Hot shooters", True), ("Cold shooters", False)):
+        card(title, "Goals minus individual expected goals, all strengths.", "/players?sort=gax" + ("" if largest else "&dir=asc"),
+             skater, finishing, "{:+.1f}", scored, largest)
+    card("Most expected goals", "Individual expected goals, all strengths.", "/players?sort=xg",
+         skater, skater.xg, "{:.1f}", scored)
 
     section = "Goalies this season"
     gsax = goalie.xga - goalie.gsax_goals

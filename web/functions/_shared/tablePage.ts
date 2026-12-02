@@ -1,12 +1,12 @@
-// The filterable stat table page shared by Teams and Goalies.
+// The filterable stat table page shared by Teams, Players and Goalies.
 import { CONFERENCES } from "./divisions.ts";
 import { escapeHtml, page } from "./layout.ts";
 import type { Row, Side } from "./stats.ts";
-import { formatValue, href, parseState, seasonLabel, sortRows, STRENGTHS, VIEWS, WINDOWS, type Spec, type State } from "./table.ts";
+import { formatValue, href, matches, parseState, POSITIONS, seasonLabel, shortName, sortRows, STRENGTHS, VIEWS, WINDOWS, type Spec, type State } from "./table.ts";
 import { teamColor } from "./teamColors.ts";
 
 export interface TablePage extends Spec {
-  key: "teams" | "goalies";
+  key: "teams" | "players" | "goalies";
   title: string;
   nameLabel: string;
   sql: { seasons: string; rows: string; teamGames?: string };
@@ -16,6 +16,10 @@ export interface TablePage extends Spec {
 
 export const logo = (abbrev: string, size: number) =>
   `<img src="https://assets.nhle.com/logos/nhl/svg/${abbrev}_light.svg" alt="" width="${size}" height="${size}" loading="lazy">`;
+
+/** Full name, swapped for the short one by CSS on narrow screens (screen readers keep the full name). */
+export const playerName = (name: string) =>
+  `<span class="name-full">${escapeHtml(name)}</span><span class="name-short" aria-hidden="true">${escapeHtml(shortName(name))}</span>`;
 
 const option = (value: string | number, label: string, selected: boolean) =>
   `<option value="${value}"${selected ? " selected" : ""}>${label}</option>`;
@@ -43,7 +47,7 @@ function teamList(picked: string[], abbrevs: string[]): string {
 
 function filters(config: TablePage, state: State, seasons: number[], abbrevs: string[], defaultGp: number): string {
   const columns = config.tabs[state.tab].columns(state.side);
-  const active = [state.strength !== config.strength, state.window !== "season", state.view !== "total", state.season !== seasons[0], state.teams.length > 0, state.mingp !== null].filter(Boolean).length;
+  const active = [state.strength !== config.strength, state.window !== "season", state.view !== "total", state.season !== seasons[0], state.teams.length > 0, state.pos !== "all", state.q !== "", state.mingp !== null].filter(Boolean).length;
   return `
   <details class="filter-panel">
     <summary class="filter-btn">Filters and sorting${active ? ` (${active})` : ""}</summary>
@@ -53,7 +57,9 @@ function filters(config: TablePage, state: State, seasons: number[], abbrevs: st
       <select name="season" aria-label="Season">${seasons.map((s) => option(s, seasonLabel(s), s === state.season)).join("")}</select>
       <select name="strength" aria-label="Strength">${options(STRENGTHS, state.strength)}</select>
       ${segmented("window", WINDOWS, state.window)}
-      ${segmented("view", VIEWS, state.view)}
+      ${segmented("view", config.skaters ? { total: VIEWS.total, game: VIEWS.game } : VIEWS, state.view)}
+      ${config.skaters ? `<select name="pos" aria-label="Position">${options(POSITIONS, state.pos)}</select>
+      <input type="search" name="q" aria-label="Player name" placeholder="Search player" value="${escapeHtml(state.q)}" maxlength="40">` : ""}
       <details class="multi-select">
         <summary class="filter-btn">Teams${state.teams.length ? ` (${state.teams.length})` : ""}</summary>
         <div class="multi-select-list">
@@ -109,7 +115,7 @@ export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> 
   const mingp = state.mingp ?? defaultGp;
   const abbrevs = [...new Set(all.map(config.team))].sort();
   const columns = tabs[state.tab].columns(state.side);
-  const picked = all.filter((r) => (!state.teams.length || state.teams.includes(config.team(r))) && Number(r.gp) >= mingp);
+  const picked = all.filter((r) => (!state.teams.length || state.teams.includes(config.team(r))) && Number(r.gp) >= mingp && (!config.skaters || matches(r, state)));
   const rows = sortRows(picked, columns.find((c) => c.key === state.sort), state.view, state.dir);
 
   const links = Object.keys(tabs).map((tab) => {

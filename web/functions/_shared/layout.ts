@@ -11,6 +11,7 @@ const LOGO = `<span class="logo" role="img" aria-label="xHockey"><svg viewBox="2
 const NAV = [
   { key: "overview", href: "/", label: `${icon("chart")}Overview` },
   { key: "teams", href: "/teams", label: `${icon("jersey")}Teams` },
+  { key: "players", href: "/players", label: `${icon("user")}Players` },
   { key: "goalies", href: "/goalies", label: `${icon("mask")}Goalies` },
   { key: "glossary", href: "/glossary", label: `${icon("info")}Glossary` },
 ];

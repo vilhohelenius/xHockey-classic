@@ -1,16 +1,19 @@
 // URL parameters -> filter state, sorting and number formatting. Pure, so it can be tested with node.
-import { GOALIE_TABS, TEAM_TABS, type Column, type Format, type Row, type Side, type Tab, type View } from "./stats.ts";
+import { GOALIE_TABS, SKATER_TABS, TEAM_TABS, type Column, type Format, type Row, type Side, type Tab, type View } from "./stats.ts";
 
 export const STRENGTHS = { all: "All strengths", "5on5": "5on5", ev: "Even strength", pp: "Power play", pk: "Penalty kill" };
 export const WINDOWS = { season: "Season", l10: "L10", l20: "L20" };
 export const VIEWS = { total: "Total", game: "Per game", p60: "Per 60" };
+export const POSITIONS = { all: "All positions", F: "Forwards", C: "Centers", L: "Left wings", R: "Right wings", D: "Defensemen" };
 
 /** What differs between the stat pages. */
 export interface Spec {
   tabs: Record<string, Tab>;
   strength: string;
+  skaters?: boolean; // position and name filters; no per 60 view without ice time
 }
 
+export const SKATERS: Spec = { tabs: SKATER_TABS, strength: "all", skaters: true };
 export const TEAMS: Spec = { tabs: TEAM_TABS, strength: "5on5" };
 export const GOALIES: Spec = { tabs: GOALIE_TABS, strength: "all" };
 
@@ -23,6 +26,8 @@ export interface State {
   tab: string;
   side: Side;
   teams: string[];
+  pos: string;
+  q: string;
   mingp: number | null; // null = the page's default
   sort: string;
   dir: "asc" | "desc";
@@ -43,14 +48,17 @@ export function parseState(q: URLSearchParams, seasons: number[], spec: Spec = T
   if (sort !== "name" && !columns.some((c) => c.key === sort)) sort = fallbackSort;
   const season = Number(q.get("season"));
   const mingp = q.get("mingp");
+  const view = pick<View>(q.get("view"), VIEWS, "total");
   return {
     spec,
     season: seasons.includes(season) ? season : seasons[0],
     strength: pick(q.get("strength"), STRENGTHS, spec.strength),
     window: pick(q.get("window"), WINDOWS, "season"),
-    view: pick<View>(q.get("view"), VIEWS, "total"),
+    view: spec.skaters && view === "p60" ? "total" : view,
     tab,
     side,
+    pos: spec.skaters ? pick(q.get("pos"), POSITIONS, "all") : "all",
+    q: spec.skaters ? (q.get("q") ?? "").trim().slice(0, 40) : "",
     teams: q.getAll("team").filter((t) => /^[A-Z]{3}$/.test(t)),
     mingp: mingp ? Math.max(0, Math.floor(Number(mingp) || 0)) : null,
     sort,
@@ -63,7 +71,7 @@ export function href(state: State, change: Partial<State>, seasons: number[]): s
   const next = { ...state, ...change };
   const base = parseState(new URLSearchParams({ tab: next.tab, side: next.side }), seasons, next.spec);
   const q = new URLSearchParams();
-  for (const key of ["season", "strength", "window", "view", "tab", "side", "mingp", "sort", "dir"] as const) {
+  for (const key of ["season", "strength", "window", "view", "tab", "side", "pos", "q", "mingp", "sort", "dir"] as const) {
     if (next[key] !== base[key] || (key === "tab" && next.tab !== "overview") || (key === "side" && next.side !== "for")) {
       q.set(key, String(next[key]));
     }
@@ -71,6 +79,20 @@ export function href(state: State, change: Partial<State>, seasons: number[]): s
   for (const team of next.teams) q.append("team", team);
   const text = q.toString();
   return text ? `?${text}` : "?";
+}
+
+/** Position (F = any forward) and case and accent insensitive name search. */
+export function matches(row: Row, state: State): boolean {
+  const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const position = String(row.position);
+  if (state.pos !== "all" && !(state.pos === "F" ? "CLR".includes(position) : position === state.pos)) return false;
+  return !state.q || plain(String(row.name)).includes(plain(state.q));
+}
+
+/** "Connor McDavid" -> "C. McDavid" for narrow screens. Dotted initials such as "J.T." stay. */
+export function shortName(name: string): string {
+  const [first, ...rest] = name.split(" ");
+  return rest.length ? `${first.includes(".") ? first : `${first[0]}.`} ${rest.join(" ")}` : name;
 }
 
 export function sortRows(rows: Row[], column: Column | undefined, view: View, dir: "asc" | "desc"): Row[] {
