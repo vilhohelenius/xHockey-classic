@@ -1,0 +1,17 @@
+# xHockey
+
+Advanced NHL statistics: teams, skaters and goalies, with expected-goals metrics
+from [xGoalBoost](https://github.com/vilhohelenius/xGoalBoost) models.
+
+Work in progress. A non-commercial hobby project, not affiliated with or endorsed
+by the NHL. Data comes from the NHL's public APIs.
+
+## Stack
+
+Python in GitHub Actions computes aggregate tables into Cloudflare D1;
+Cloudflare Pages Functions render them.
+
+## Secrets
+
+No keys or IDs are committed. Use GitHub Actions secrets (`CF_ACCOUNT_ID`,
+`CF_API_TOKEN`, `CF_D1_DATABASE_ID`) in CI and `.dev.vars` (gitignored) locally.

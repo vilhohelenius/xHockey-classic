@@ -1,0 +1,29 @@
+# Secrets: never commit. Local values go here, production values in
+# GitHub Actions secrets / Cloudflare.
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+!.env.example
+*.pem
+*.key
+.claude/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Cloudflare / Node
+node_modules/
+.wrangler/
+
+# Local data
+/data/
+*.sqlite
+*.db
+
+.DS_Store
