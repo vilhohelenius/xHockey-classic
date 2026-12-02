@@ -1,0 +1,9 @@
+name = "xhockey"
+pages_build_output_dir = "public"
+compatibility_date = "2026-10-02"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "xhockey"
+# The real id is not committed. Local development does not need it.
+database_id = "REPLACE_WITH_CF_D1_DATABASE_ID"

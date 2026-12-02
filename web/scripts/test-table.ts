@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { TEAM_TABS } from "../functions/_shared/stats.ts";
+import { formatValue, href, parseState, sortRows } from "../functions/_shared/table.ts";
+
+const seasons = [20262027, 20252026];
+const rows = [
+  { abbrev: "AAA", gp: 10, toi: 36000, xg_for: 20, xg_against: 20, goals_for: 30 },
+  { abbrev: "BBB", gp: 20, toi: 72000, xg_for: 60, xg_against: 20, goals_for: 40 },
+  { abbrev: "CCC", gp: 0, toi: 0, xg_for: 0, xg_against: 0, goals_for: 0 },
+];
+const column = (key: string) => TEAM_TABS.overview.columns("for").find((c) => c.key === key)!;
+
+test("shares and scaled views", () => {
+  assert.equal(column("xgf_pct").value(rows[1], "total"), 75);
+  assert.equal(column("goals_for").value(rows[0], "game"), 3);
+  assert.equal(column("goals_for").value(rows[1], "p60"), 2);
+  assert.equal(column("goals_for").value(rows[2], "p60"), null);
+});
+
+test("sorting keeps missing values last in both directions", () => {
+  for (const dir of ["asc", "desc"] as const) {
+    assert.equal(sortRows(rows, column("xgf_pct"), "total", dir).at(-1)!.abbrev, "CCC");
+  }
+  assert.equal(sortRows(rows, column("goals_for"), "game", "desc")[0].abbrev, "AAA");
+});
+
+test("URL state round trip and bad input", () => {
+  const bad = parseState(new URLSearchParams("season=1&strength=x&tab=__proto__&sort=drop&team=<b>"), seasons);
+  assert.deepEqual([bad.season, bad.strength, bad.tab, bad.sort, bad.teams], [20262027, "5on5", "overview", "xgf_pct", []]);
+  const state = parseState(new URLSearchParams("tab=chances&side=against&sort=high_goals_for&team=COL&team=CAR&view=p60"), seasons);
+  assert.equal(state.sort, "high_goals_against");
+  assert.deepEqual(parseState(new URLSearchParams(href(state, {}, seasons)), seasons), state);
+});
+
+test("score and venue adjusted columns only at 5on5", () => {
+  const sva = TEAM_TABS.shooting.columns("for").find((c) => c.key === "sv_xg_for")!;
+  assert.equal(sva.value({ strength: "5on5", sv_xg_for: 2 }, "total"), 2);
+  assert.equal(sva.value({ strength: "all", sv_xg_for: 2 }, "total"), null);
+});
+
+test("formatting", () => {
+  assert.equal(formatValue(null, "pct", "total"), "–");
+  assert.equal(formatValue(3725, "time", "total"), "62:05");
+  assert.equal(formatValue(2.5, "int", "game"), "2.50");
+  assert.equal(formatValue(27, "count", "p60"), "27");
+});

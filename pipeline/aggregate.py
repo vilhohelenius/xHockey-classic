@@ -20,19 +20,25 @@ import adjust  # noqa: E402
 import features  # noqa: E402
 import outcomes  # noqa: E402
 
-STRENGTHS = ["all", "5on5", "5on4", "4on5", "other"]
+# ev includes 5on5; all = ev + pp + pk
+STRENGTHS = ["all", "5on5", "ev", "pp", "pk"]
 WINDOWS = {"season": None, "l10": 10, "l20": 20}
 DANGER = {"low": (0, 0.08), "med": (0.08, 0.20), "high": (0.20, 2)}
 ADJ = json.loads((ROOT / "xg" / "adjustments.json").read_text())
 
 
 def strength(code, home):
-    """situationCode (away goalie, away skaters, home skaters, home goalie) seen by one team."""
+    """situationCode (away goalie, away skaters, home skaters, home goalie) seen by one team.
+
+    Returns 5on5, ev (any other even strength: 4on4, 3on3, ...), pp or pk. As in NHL statistics, the
+    extra attacker of a pulled goalie does not count: 6on5 is even strength and 6on4 a power play.
+    """
     ag, ask, hsk, hg = (int(c) for c in str(code or "1551").zfill(4))
-    own, opp = (hsk, ask) if home else (ask, hsk)
-    if ag and hg and (own, opp) in ((5, 5), (5, 4), (4, 5)):
-        return f"{own}on{opp}"
-    return "other"
+    if (ag, ask, hsk, hg) == (1, 5, 5, 1):
+        return "5on5"
+    away, home_sk = ask - (not ag), hsk - (not hg)
+    own, opp = (home_sk, away) if home else (away, home_sk)
+    return "pp" if own > opp else "pk" if own < opp else "ev"
 
 
 def plays_of(d):
@@ -192,6 +198,9 @@ def windows(per_game, dates):
     total = base.groupby(level=["id", "gameId"]).sum()
     total["strength"] = "all"
     long = pd.concat([base.reset_index(), total.reset_index()], ignore_index=True)
+    even = long[long.strength.isin(["5on5", "ev"])].assign(strength="ev")
+    even = even.groupby(["id", "gameId", "strength"], as_index=False)[stats].sum()
+    long = pd.concat([long[long.strength != "ev"], even], ignore_index=True)
 
     games = long[["id", "gameId"]].drop_duplicates()
     games = games.assign(date=games.gameId.map(dates)).sort_values(["id", "date", "gameId"])

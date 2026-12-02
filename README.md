@@ -20,6 +20,15 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python tests/test_aggregate.py
 ```
 
+Web app, on the data produced above:
+
+```sh
+cd web && npm install
+npm run db:local   # copy data/xhockey.sqlite into the local D1
+npm run dev
+npm run typecheck && npm test
+```
+
 On macOS xgboost needs `brew install libomp`.
 
 ## Secrets

@@ -14,8 +14,18 @@ from download import get  # noqa: E402
 
 def test_strength():
     assert a.strength("1551", True) == "5on5"
-    assert a.strength("1451", True) == "5on4" and a.strength("1451", False) == "4on5"
-    assert a.strength("0651", True) == "other"  # away goalie pulled
+    assert a.strength("1451", True) == "pp" and a.strength("1451", False) == "pk"
+    assert a.strength("1351", True) == "pp" and a.strength("1341", True) == "pp"  # 5on3, 4on3
+    assert a.strength("1441", True) == a.strength("1331", True) == "ev"
+    assert a.strength("0651", True) == "ev"  # pulled goalie at even strength
+    assert a.strength("0641", False) == "pp" and a.strength("0641", True) == "pk"  # 6on4 power play
+
+
+def test_windows_even_strength_includes_5on5():
+    rows = a.frame([(1, "5on5", {"toi": 100}), (1, "ev", {"toi": 10}), (1, "pp", {"toi": 5})], 7)
+    w = a.windows(rows, {7: "2026-01-01"})
+    toi = w[w.window == "season"].set_index("strength").toi
+    assert toi.to_dict() == {"all": 115, "5on5": 100, "ev": 110, "pp": 5, "pk": 0}
 
 
 def test_golden_xg():
