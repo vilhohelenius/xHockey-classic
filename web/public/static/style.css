@@ -443,6 +443,8 @@ a.brand, a.topbar-title { color: inherit; text-decoration: none; }
   .line-names a { display: block; white-space: nowrap; }
   .line-sep { display: none; }
 }
+.jump-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.hl-heading { scroll-margin-top: 70px; }
 .filter-note { color: var(--muted); font-size: 0.9rem; align-self: center; }
 
 /* Player and team cards */

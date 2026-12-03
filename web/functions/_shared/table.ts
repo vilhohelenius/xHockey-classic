@@ -84,12 +84,17 @@ export function href(state: State, change: Partial<State>, seasons: number[]): s
   return text ? `?${text}` : "?";
 }
 
+/** The full names a row can be found by: a player's own, or each of a line's. */
+export function searchNames(row: Row): string[] {
+  return row.players ? String(row.players).split("|").map((p) => p.slice(p.indexOf(":") + 1)) : [String(row.name)];
+}
+
 /** Position (F = any forward) and case and accent insensitive name search. */
 export function matches(row: Row, state: State): boolean {
   const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const position = String(row.position);
   if (state.pos !== "all" && !(state.pos === "F" ? "CLRF".includes(position) : position === state.pos)) return false;
-  return !state.q || plain(String(row.name)).includes(plain(state.q));
+  return !state.q || searchNames(row).some((name) => plain(name).includes(plain(state.q)));
 }
 
 /** "Connor McDavid" -> "C. McDavid" for narrow screens. Dotted initials such as "J.T." stay. */

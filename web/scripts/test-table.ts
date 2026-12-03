@@ -80,7 +80,7 @@ test("short names", () => {
 
 test("WAR columns show only for rated rows at all strengths", () => {
   const col = (key: string) => SKATER_TABS.war.columns("for").find((c) => c.key === key)!;
-  const row = { strength: "all", rated: 1, gp: 41, war: 2 };
+  const row = { strength: "all", rated: 1, gp: 42, war: 2 };
   assert.deepEqual([col("war").value(row, "game"), col("war82").value(row, "total"), col("ev_off").value(row, "total")], [2, 4, 0]);
   assert.equal(col("war").value({ ...row, strength: "5on5" }, "total"), null);
   assert.equal(col("war").value({ strength: "all", gp: 41 }, "total"), null);
@@ -110,7 +110,7 @@ test("team card: ranks, missing values and player links", () => {
 test("box WAR: every window, all strengths only", () => {
   const [, , war, per82] = SKATER_TABS.box.columns("for");
   assert.equal(war.value({ strength: "all", box_war: 1.5, gp: 10 }, "total"), 1.5);
-  assert.equal(per82.value({ strength: "all", box_war: 1, gp: 41 }, "total"), 2);
+  assert.equal(per82.value({ strength: "all", box_war: 1, gp: 42 }, "total"), 2);
   assert.equal(war.value({ strength: "5on5", box_war: 1.5 }, "total"), null);
 });
 
@@ -118,6 +118,11 @@ test("a line links its players and has short names", () => {
   const html = lineNames({ name: "Hyman – McDavid", players: "1:Zach Hyman|2:Connor McDavid" });
   assert.ok(html.includes('href="/player/2"') && html.includes(">C. McDavid<") && html.includes(">Hyman<"));
   assert.equal(lineNames({ name: "A – B" }), "<span>A – B</span>");
+});
+
+test("a line is found by a player's first name too", () => {
+  const state = parseState(new URLSearchParams("q=connor mc"), [20262027], LINES);
+  assert.ok(matches({ position: "F", name: "Hyman – McDavid", players: "1:Zach Hyman|2:Connor McDavid" }, state));
 });
 
 test("lines are 5on5 season only and default to forward lines", () => {

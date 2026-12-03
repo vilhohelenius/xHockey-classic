@@ -26,6 +26,14 @@ document.querySelectorAll("[data-teams]").forEach((button) =>
   }),
 );
 
+// Name suggestions only from three characters on.
+const search = document.querySelector('input[list="player-names"]');
+search?.addEventListener("input", () => {
+  const list = search.list;
+  if (search.value.trim().length < 3) list.replaceChildren();
+  else if (!list.children.length) list.append(document.getElementById("all-names").content.cloneNode(true));
+});
+
 // Filters apply on change; the team checkboxes wait for their Apply button.
 document.querySelector("form.table-filters")?.addEventListener("change", (e) => {
   if (e.target.name !== "team") e.target.form.requestSubmit();

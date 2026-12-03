@@ -2,7 +2,7 @@
 import { CONFERENCES } from "./divisions.ts";
 import { escapeHtml, page } from "./layout.ts";
 import type { Row, Side, Tab } from "./stats.ts";
-import { formatValue, href, matches, parseState, seasonLabel, shortName, sortRows, STRENGTHS, VIEWS, WINDOWS, type Spec, type State } from "./table.ts";
+import { formatValue, href, matches, parseState, searchNames, seasonLabel, shortName, sortRows, STRENGTHS, VIEWS, WINDOWS, type Spec, type State } from "./table.ts";
 import { teamColor } from "./teamColors.ts";
 
 export interface TablePage extends Spec {
@@ -57,7 +57,7 @@ function teamList(picked: string[], abbrevs: string[]): string {
   return `${conferences.join("")}${columns.join("")}`;
 }
 
-function filters(config: TablePage, state: State, seasons: number[], abbrevs: string[], defaultGp: number): string {
+function filters(config: TablePage, state: State, seasons: number[], abbrevs: string[], defaultGp: number, names: string[]): string {
   const columns = config.tabs[state.tab].columns(state.side);
   const active = [state.strength !== (config.tabs[state.tab].strength ?? config.strength), state.window !== "season", state.view !== "total", state.season !== seasons[0], state.teams.length > 0, state.pos !== parseState(new URLSearchParams(), seasons, config).pos, state.q !== "", state.mingp !== null].filter(Boolean).length;
   return `
@@ -71,7 +71,9 @@ function filters(config: TablePage, state: State, seasons: number[], abbrevs: st
       ${segmented("window", WINDOWS, state.window)}`}
       ${segmented("view", VIEWS, state.view)}
       ${config.skaters ? `<select name="pos" aria-label="${config.fixed ? "Unit" : "Position"}">${options(config.positions!, state.pos)}</select>
-      <input type="search" name="q" aria-label="Player name" placeholder="Search player" value="${escapeHtml(state.q)}" maxlength="40">` : ""}
+      <input type="search" name="q" aria-label="Player name" placeholder="Search player" value="${escapeHtml(state.q)}" maxlength="40" list="player-names" autocomplete="off">
+      <datalist id="player-names"></datalist>
+      <template id="all-names">${names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("")}</template>` : ""}
       <details class="multi-select">
         <summary class="filter-btn">Teams${state.teams.length ? ` (${state.teams.length})` : ""}</summary>
         <div class="multi-select-list">
@@ -164,7 +166,7 @@ export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> 
 
   return page(request, title, key, `
     ${heading}
-    ${filters(config, state, seasons, abbrevs, defaultGp)}
+    ${filters(config, state, seasons, abbrevs, defaultGp, config.skaters ? [...new Set(all.flatMap(searchNames))].sort() : [])}
     <div class="table-meta"><span>${rows.length} rows${mingp ? ` · min ${mingp} GP` : ""}</span><a href="${state.tab === "overview" ? `/${key}` : `/${key}?tab=${state.tab}`}">Clear filters</a></div>
     ${Object.keys(tabs).length > 1 ? `<nav class="standings-tab-picker" aria-label="Column groups">${links}</nav>` : ""}
     ${sides}
