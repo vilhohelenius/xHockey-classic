@@ -58,8 +58,8 @@ const CORSI = "all shot attempts, including missed and blocked ones";
 const FENWICK = "unblocked shot attempts (shots on goal and misses)";
 
 /** Columns the overview's "Full list" links sort by. */
-const POINTS: Column = { key: "pts", label: "PTS", help: "Standings points. All strengths only.", format: "count",
-  value: (r) => (r.strength === "all" ? n(r, "pts") : null) };
+const POINTS: Column = { key: "pts", label: "PTS", help: "Standings points from all games of the window, whatever the strength filter.", format: "count",
+  value: (r) => n(r, "pts") };
 const GF_GAP: Column = { key: "gf_gap", label: "GF%-xGF%", help: "Goal share minus expected goal share. Large gaps tend to shrink.", format: "rate",
   value: (r) => { const goals = pctOf(r, "goals_for", "goals_against"), expected = pctOf(r, "xg_for", "xg_against"); return goals === null || expected === null ? null : goals - expected; } };
 const PDO: Column = { key: "pdo", label: "PDO", help: "Shooting percentage plus save percentage, on shots on goal.", format: "rate",
