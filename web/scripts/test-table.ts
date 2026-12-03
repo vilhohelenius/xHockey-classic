@@ -136,11 +136,11 @@ test("a typed name resolves only when it means one player", () => {
   assert.deepEqual(["sebastian aho (pit)", "Sebastian Aho", "mcdav", ""].map((q) => resolve(q, options)), ["2", undefined, "3", undefined]);
 });
 
-test("goals against: the better rank has the shorter bar and the star", () => {
+test("goals against: the better rank has the longer bar and the star", () => {
   const team = (id: string, ga: number, rank: number) => ({ id, name: id, team: id, row: { gp: 10, c_ga5: ga, r_ga5: rank } });
   const html = compareView("teams", seasons, seasons[0], [team("BOS", 2, 1), team("TOR", 4, 20)], []);
   const [first, second] = html.split("<h3>GA/60</h3>")[1].split("</ul>")[0].split("</li>");
-  assert.match(first, /width:3\.1%[\s\S]*★/);
-  assert.match(second, /width:62\.5%/);
+  assert.match(first, /width:100\.0%[\s\S]*★/);
+  assert.match(second, /width:40\.6%/);
   assert.doesNotMatch(second, /★/);
 });

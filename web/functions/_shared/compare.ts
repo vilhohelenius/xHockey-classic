@@ -69,13 +69,12 @@ const GOALIE_METRICS: Metric[] = [
   ...goalie("danger", "By danger", GOALIE_TABS.danger.columns("for").map((c) => c.key).filter((k) => k !== "gp")),
 ];
 
-// Which is best comes from the pipeline's rank. For goals against the bar is turned round: fewer is shorter.
-const AGAINST = new Set(["ga5", "xga5", "pkga"]);
+// Which is best, and how long the bar is, come from the pipeline's rank: longer is better, also for goals against.
 const ranked = (group: string, key: string, label: string, format: (v: number) => string): Metric => ({
   group, label,
   cell: (r) => {
     const rank = num(r, `r_${key}`);
-    return rank ? { value: num(r, `c_${key}`), text: format(num(r, `c_${key}`)), note: `NHL ${rank}.`, rank, fill: ((AGAINST.has(key) ? rank : 33 - rank) / 32) * 100 } : none;
+    return rank ? { value: num(r, `c_${key}`), text: format(num(r, `c_${key}`)), note: `NHL ${rank}.`, rank, fill: ((33 - rank) / 32) * 100 } : none;
   },
 });
 const TEAM_METRICS: Metric[] = [
@@ -140,7 +139,7 @@ export function compareView(type: Type, seasons: number[], season: number, items
   }).join("");
 
   const note = type === "teams"
-    ? "Bars follow the NHL rank, longer is better; for goals against a shorter bar is better. Team WAR bars follow the value."
+    ? "Bars follow the NHL rank, longer is better, also for goals against. Team WAR bars follow the value."
     : type === "goalies" ? "Bars compare the picks with each other; the lowest negative value is the shortest."
     : "Bars show the percentile within the player's own group, forwards or defensemen, so across groups the longest bar may not have the star. Where a percentile is missing they follow the values. A dash for power play or penalty kill: under a minute a game.";
 

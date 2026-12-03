@@ -46,9 +46,8 @@ export function teamCard(abbrev: string, selected: number, seasons: number[], se
     : `<p class="empty-note">No WAR values for this season.</p>`;
 
   return `<div class="player-head"><img src="https://assets.nhle.com/logos/nhl/svg/${abbrev}_light.svg" alt="" width="96" height="96">
-      <div><h1>${TEAM_NAMES[abbrev] ?? abbrev}</h1><p class="subtitle">Team card · ${seasonLabel(selected)}</p>
-        <a class="filter-btn" href="/compare?type=teams&amp;season=${selected}&amp;id=${abbrev}">Compare</a></div></div>
-    <nav class="season-picker" aria-label="Season">${picker}</nav>
+      <div><h1>${TEAM_NAMES[abbrev] ?? abbrev}</h1><p class="subtitle">Team card · ${seasonLabel(selected)}</p></div></div>
+    <nav class="season-picker" aria-label="Season">${picker}<a class="filter-btn compare-link" href="/compare?type=teams&amp;season=${selected}&amp;id=${abbrev}">Compare</a></nav>
     <div class="big-stats">${big("Games", String(num(season, "gp")))}${big("Points", String(num(season, "pts")))}${big("NHL rank", num(season, "r_ptspct") ? String(num(season, "r_ptspct")) : "–")}${big("Team WAR", num(season, "war").toFixed(1))}</div>
     ${stats}
     ${section("Wins above replacement", `${wins}<p class="card-note">A traded player counts for the latest team.</p>`)}

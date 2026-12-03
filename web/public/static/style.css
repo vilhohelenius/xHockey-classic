@@ -505,3 +505,4 @@ main > .stat-card, .team-card > .stat-card { margin-bottom: 14px; }
   .cmp-row { grid-template-columns: minmax(0, 1fr) 4.5rem 3.5rem; row-gap: 0; }
   .cmp-name { grid-column: 1 / -1; font-size: 0.8rem; }
 }
+.season-picker .compare-link { margin-left: auto; border-color: var(--accent); color: var(--accent); }
