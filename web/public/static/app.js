@@ -201,3 +201,26 @@ if (card && share) {
     return canvas;
   }
 }
+
+// Charts: a filter change swaps the section alone; without JavaScript the form's Apply button reloads the page.
+document.documentElement.classList.add("js");
+document.addEventListener("change", async (e) => {
+  const form = e.target.closest?.("form.chart-filters");
+  if (!form) return;
+  const url = new URL(form.action);
+  url.search = new URLSearchParams(new FormData(form));
+  const section = form.closest("section");
+  section.setAttribute("aria-busy", "true");
+  url.searchParams.set("fragment", "1");
+  const response = await fetch(url).catch(() => null);
+  if (!response?.ok) return form.submit();
+  const name = e.target.name;
+  section.outerHTML = await response.text();
+  document.querySelector(`form.chart-filters [name="${name}"]`)?.focus({ preventScroll: true });
+  url.searchParams.delete("fragment");
+  history.replaceState(null, "", url);
+});
+document.addEventListener("click", (e) => {
+  const point = e.target.closest?.(".ch-point");
+  if (point) point.closest("section").querySelector(".ch-info").textContent = point.dataset.info;
+});

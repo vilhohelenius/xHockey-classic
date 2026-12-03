@@ -1,3 +1,4 @@
+import { chartPoints, chartSection, chartState } from "../functions/_shared/chart.ts";
 import { wildCard } from "../functions/_shared/oddsPage.ts";
 import { compareView, resolve } from "../functions/_shared/compare.ts";
 import { lineNames } from "../functions/_shared/tablePage.ts";
@@ -170,4 +171,16 @@ test("a simulated share never reads as certain", () => {
 test("only a clinched spot reads 100%", () => {
   assert.equal(playoffShare({ p_playoffs: 1 }), "&gt;99%");
   assert.equal(playoffShare({ p_playoffs: 1, clinched: 1 }), "100%");
+});
+
+test("chart: whitelisted filters, rates per 60 and the ice time limit", () => {
+  const state = chartState(new URLSearchParams("games=x&strength=pp&mintoi=999"));
+  assert.deepEqual([state.games, state.strength, state.mintoi], ["season", "pp", 20]);
+  assert.equal(chartState(new URLSearchParams("games=l10")).mintoi, 0);
+  const rows = [{ id: 1, name: "<b>", gp: 2, stats: JSON.stringify({ toi: 7200, on_xg_for: 6, on_xg_against: 4 }) },
+    { id: 2, name: "B", gp: 1, stats: JSON.stringify({ toi: 60 }) }];
+  const points = chartPoints(rows, chartState(new URLSearchParams()), true);
+  assert.deepEqual(points.map((p) => [p.id, p.x, p.y]), [["1", 2, 3]]);
+  const html = chartSection({ action: "/team/CAR", hidden: {}, state: chartState(new URLSearchParams()), points, season: 20262027, team: "CAR" });
+  assert.ok(html.includes("60:00 a game") && !html.includes("<b>"));
 });

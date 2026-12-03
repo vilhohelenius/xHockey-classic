@@ -95,3 +95,5 @@ database (`pipeline/odds.py`). Without that database the card is shown without t
 
 `cron-trigger/` is a Cloudflare Worker that starts the data update every day at 9:03 Helsinki time
 (details in `docs/decisions.md`). It can also be started by hand from the Actions tab.
+
+`/teams?tab=chart` and the end of each team page show for-and-against scatter charts of teams and skaters.
