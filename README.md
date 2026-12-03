@@ -1,21 +1,35 @@
 # xHockey
 
-Advanced NHL statistics: teams, skaters and goalies, with expected-goals metrics
-from [xGoalBoost](https://github.com/vilhohelenius/xGoalBoost) models.
+Advanced NHL statistics, with expected-goals metrics from
+[xGoalBoost](https://github.com/vilhohelenius/xGoalBoost) models:
+**https://xhockey.pages.dev**
 
-Work in progress. A non-commercial hobby project, not affiliated with or endorsed
-by the NHL. Data comes from the NHL's public APIs.
+- Teams, skaters and goalies: by season or last 10/20 games, by strength, as totals, per game or per 60
+- On-ice and off-ice results, zone starts, forward lines and defense pairs, Game Score
+- Regular season only; every column is explained in the Glossary
+
+A non-commercial hobby project, not affiliated with or endorsed by the NHL.
+Data comes from the NHL's public APIs and time-on-ice reports.
 
 ## Stack
 
 Python in GitHub Actions computes aggregate tables into Cloudflare D1;
-Cloudflare Pages Functions render them.
+Cloudflare Pages Functions render them. A daily GitHub Actions run
+(`.github/workflows/update.yml`) fetches new games, rebuilds the tables, writes
+the changed rows to D1 and deploys the site. Add each new season to its `SEASONS`.
+
+A game's shift chart is used only if every player's ice time matches the boxscore
+within 5 seconds: first the API's chart, else NHL's HTML report.
+
+The models in `xg/` are copied unchanged from xGoalBoost (see `xg/SOURCE.md`).
 
 ## Run locally
 
+Needs Python 3.13 and Node 24. The first download takes about an hour.
+
 ```sh
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python pipeline/download.py 2024 2025 2026    # play-by-play, cached in data/
+.venv/bin/python pipeline/download.py 2024 2025 2026    # play-by-play and shifts, cached in data/
 .venv/bin/python pipeline/aggregate.py 2024 2025 2026   # -> data/d1.sql
 .venv/bin/python tests/test_aggregate.py
 .venv/bin/python tests/test_highlights.py
