@@ -280,3 +280,16 @@ R² 0.55, MAE 0.49 wins. R² per 60: 0.76 and 0.49. Predicting WAR without the s
 equals goalie WAR on the season window. Coefficients are printed by every `aggregate.py` run; they include
 negative ones for individual xG and shots that offset goals (correlated inputs), so single coefficients
 should not be read as the value of an action.
+
+## Owner review before release (2026-12-03)
+
+| Decision | Alternatives | Why |
+|---|---|---|
+| Finishing stays in every skater's WAR; a defenseman's total percentile leaves it out | drop it from WAR | HockeyStats keeps it in the model and drops it only in the card's defenseman total |
+| Goals per win stays at 5.56-5.83 | force 4.9-5.4 | the range is HockeyStats' table for lower scoring seasons; same formula |
+| The season in progress is compared with the previous season, finished seasons with themselves (replaces phase 4) | same season; two seasons pooled | too few players early in a season |
+| Percentiles of WAR parts per 82 games | totals | totals of a partial season cannot be compared with full ones |
+| Line rows carry "id:name" pairs inside their data | new column | no D1 schema change by hand |
+
+Limitation: between a season's end and the next one's first games, the finished season is still compared with
+the one before it.

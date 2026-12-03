@@ -28,7 +28,7 @@ def pack(df, info):
     packed = {}
     for r in df.to_dict("records"):
         row = packed.setdefault(tuple(r[k] for k in KEY), {**{c: r[c] for c in [*KEY, *info, "gp"]}, "data": {}})
-        row["data"][r["strength"]] = {c: int(r[c]) if r[c] == int(r[c]) else r[c] for c in stats if r[c]}
+        row["data"][r["strength"]] = {c: r[c] if isinstance(r[c], str) or r[c] != int(r[c]) else int(r[c]) for c in stats if r[c]}
     for row in packed.values():
         row["data"] = json.dumps(row["data"], separators=(",", ":"), sort_keys=True)
     return list(packed.values())

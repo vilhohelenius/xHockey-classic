@@ -24,9 +24,13 @@ function percentileRow(row: Row, key: string, label: string): string {
   const used = !USAGE[key] || num(row, USAGE[key]) >= 60 * num(row, "gp");
   const pct = used && num(row, "cmp_n") ? num(row, `pct_${key}`) : null;
   const text = pct === null ? (used ? "–" : "NA") : String(pct);
+  // WAR parts are shown, as they are ranked, per 82 games; a defenseman's total without finishing
+  const value = key === "g60" || key === "a160" ? num(row, key)
+    : num(row, "gp") ? (82 * (num(row, key) - (key === "war" && row.position === "D" ? num(row, "shoot") : 0))) / num(row, "gp") : 0;
+  if (key === "war" && row.position === "D") label = "WAR without finishing";
   return `<tr><th scope="row">${label}</th>
     <td class="pct-cell"><span class="pct-bar" aria-hidden="true"><span style="width:${pct ?? 0}%"></span></span></td>
-    <td class="pct-num">${text}</td><td>${used ? war(num(row, key)) : "NA"}</td></tr>`;
+    <td class="pct-num">${text}</td><td>${used ? war(value) : "NA"}</td></tr>`;
 }
 
 const big = (label: string, value: string) => `<div class="stat-card big-stat"><span>${label}</span><b>${value}</b></div>`;
@@ -86,12 +90,12 @@ export function playerCard(rows: Row[], selected: number, goalie?: Row): string 
   } else {
     const compared = num(row, "cmp_n");
     const note = compared
-      ? `Percentile: share of ${compared} ${row.position === "D" ? "defensemen" : "forwards"} with over 200 minutes at 5on5 that the player beats.${num(row, "toi_5v5") <= 12000 ? " This player is under that limit: read with great care." : ""} The gap in value between percentiles is much larger at the ends than in the middle.`
+      ? `Percentile: share of ${compared} ${row.position === "D" ? "defensemen" : "forwards"} with over 200 minutes at 5on5${row.cmp_season ? ` in ${seasonLabel(num(row, "cmp_season"))}` : ""} that the player beats.${num(row, "toi_5v5") <= 12000 ? " This player is under that limit: read with great care." : ""} The gap in value between percentiles is much larger at the ends than in the middle.`
       : "Too few players have 200 minutes at 5on5 for a comparison yet.";
     main = section("Percentiles", `<p class="card-note">${note}</p>
       <table class="pct-table"><thead><tr><th scope="col">Part</th><th></th><th scope="col">Pct</th><th scope="col">Value</th></tr></thead>
       <tbody>${PERCENTILES.map(([key, label]) => percentileRow(row, key, label)).join("")}</tbody></table>
-      <p class="card-note">WAR parts are in wins; the last two rows are rates. PP and PK show NA under a minute a game.</p>`);
+      <p class="card-note">WAR parts are wins per 82 games; the last two rows are per 60 minutes. PP and PK show NA under a minute a game.</p>`);
   }
 
   const parts = isGoalie ? [] : SKATER_TABS.war.columns("for").filter((c) => ["ev_off", "ev_def", "pp_off", "pk_def", "pen", "shoot"].includes(c.key));

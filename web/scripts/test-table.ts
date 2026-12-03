@@ -1,3 +1,4 @@
+import { lineNames } from "../functions/_shared/tablePage.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { teamCard } from "../functions/_shared/teamCard.ts";
@@ -111,6 +112,12 @@ test("box WAR: every window, all strengths only", () => {
   assert.equal(war.value({ strength: "all", box_war: 1.5, gp: 10 }, "total"), 1.5);
   assert.equal(per82.value({ strength: "all", box_war: 1, gp: 41 }, "total"), 2);
   assert.equal(war.value({ strength: "5on5", box_war: 1.5 }, "total"), null);
+});
+
+test("a line links its players and has short names", () => {
+  const html = lineNames({ name: "Hyman – McDavid", players: "1:Zach Hyman|2:Connor McDavid" });
+  assert.ok(html.includes('href="/player/2"') && html.includes(">C. McDavid<") && html.includes(">Hyman<"));
+  assert.equal(lineNames({ name: "A – B" }), "<span>A – B</span>");
 });
 
 test("lines are 5on5 season only and default to forward lines", () => {

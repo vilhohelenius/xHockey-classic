@@ -370,15 +370,18 @@ def goalie_game_score(df):
     return df.assign(gs=adjust.game_score(terms, adjust.GOALIE_GS))
 
 
-def line_table(units, names, abbrev):
+def line_table(units, names, abbrev, full=None):
     """Season totals of the lines and pairs with enough 5on5 ice time, one row each."""
     rows = []
     for (team, kind, ids), stats in units.items():
         if stats["toi"] < LINE_MIN_TOI:
             continue
+        ordered = sorted(ids, key=lambda i: (names[i], i))
         key = hashlib.sha1(f"{team} {ids}".encode()).hexdigest()[:12]  # a stable id for the upsert
         rows.append({"id": int(key, 16), "window": "season", "strength": "5on5", "team": abbrev[team], "position": kind,
-                     "name": " – ".join(sorted(names[i] for i in ids)),
+                     "name": " – ".join(names[i] for i in ordered),
+                     # "id:First Last" in the order of the name, for links and narrow screens
+                     "players": "|".join(f"{i}:{(full or names)[i]}" for i in ordered),
                      "gp": sum(k.startswith("game ") and v >= LINE_GAME_TOI for k, v in stats.items()),
                      **{k: v for k, v in stats.items() if not k.startswith("game ")}})
     return pd.DataFrame(rows)
@@ -537,7 +540,7 @@ def season_tables(year, paths, previous=None):
         df.insert(0, "headshot", df.id.map(lambda i: players[i][1]))
         df.insert(0, "team", df.id.map(lambda i: abbrev[last_team[i][1]]))
         df.insert(0, "name", df.id.map(lambda i: players[i][0]))
-    lines = line_table(units, surnames, abbrev)
+    lines = line_table(units, surnames, abbrev, {i: p[0] for i, p in players.items()})
     ratings = season_rapm(stints, infos, previous)
     games = skaters[(skaters.window == "season") & (skaters.strength == "all")].set_index("id").gp
     ratings.insert(0, "window", "season")
@@ -613,13 +616,16 @@ def main(years):
     # only the season still being played gains games; keep the CI cache small
     for year in years[:-1]:
         (ROOT / "data" / "season" / f"games-{year}.pkl").unlink(missing_ok=True)
+    # the season in progress is held against the previous one, earlier seasons against themselves
+    for i, tables in enumerate(results):
+        cards.percentiles(tables[5], results[i - 1 if i and i == len(results) - 1 else i][5])
     for group, model in boxwar.add(results).items():
         print(f"box WAR {group}: n={model['n']} alpha={model['alpha']} held out R2 {model['r2_war']:.2f} "
               f"(per 60 {model['r2_rate']:.2f}) MAE {model['mae_war']:.2f} wins")
         print("  " + " ".join(f"{k}={v:.4f}" for k, v in model["coef"].items()), f"intercept={model['intercept']:.4f}")
-    cards = highlights(*results[-1][:3], results[-1][0].attrs["through"], results[-1][5])
+    picks = highlights(*results[-1][:3], results[-1][0].attrs["through"], results[-1][5])
     frames = {name: pd.concat(parts, ignore_index=True) for name, parts in zip(d1.TABLES, zip(*results))}
-    (ROOT / "data" / "d1.sql").write_text(d1.script(frames, cards))
+    (ROOT / "data" / "d1.sql").write_text(d1.script(frames, picks))
     for name, df in frames.items():
         print(name, df.shape)
 

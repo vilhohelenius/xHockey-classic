@@ -51,13 +51,32 @@ def player(wins, skaters, earlier, births, year):
     out["g60"] = (five.goals / hours).fillna(0)
     out["a160"] = (five.a1 / hours).fillna(0)
     out.loc[out.position == "G", ["toi_5v5", "g60", "a160"]] = np.nan
-    for group in (out.position == "D", ~out.position.isin(["D", "G"])):
-        compared = out[group & (out.toi_5v5 > MIN_5V5)]
-        if len(compared):
-            out.loc[group, "cmp_n"] = len(compared)
-            for name in PERCENTILES:
-                out.loc[group, f"pct_{name}"] = np.round(percentile(out.loc[group, name], compared[name]))
     return out.reset_index()[[*wins.columns, *(c for c in out.columns if c not in wins.columns)]]
+
+
+def percentiles(wins, group):
+    """Adds cmp_n, cmp_season and pct_* to wins (one season's war_rows, in place), compared with group's players.
+
+    WAR and its parts are compared per 82 games, so that a season in progress can be held against a full one.
+    A defenseman's total leaves finishing out, as HockeyStats' card does.
+    """
+    def rate(rows, name, defense):
+        if name in ("g60", "a160"):
+            return rows[name]
+        value = rows[name] - rows["shoot"] if name == "war" and defense else rows[name]
+        return 82 * value / rows.gp
+
+    for defense in (True, False):
+        def members(rows):
+            return rows.position == "D" if defense else ~rows.position.isin(["D", "G"])
+
+        compared = group[members(group) & (group.toi_5v5 > MIN_5V5)]
+        mine = members(wins)
+        if len(compared) and mine.any():
+            wins.loc[mine, "cmp_n"] = len(compared)
+            wins.loc[mine, "cmp_season"] = compared.season.iloc[0]
+            for name in PERCENTILES:
+                wins.loc[mine, f"pct_{name}"] = np.round(percentile(rate(wins[mine], name, defense), rate(compared, name, defense)))
 
 
 def results(infos, games=None):
