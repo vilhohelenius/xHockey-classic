@@ -102,7 +102,11 @@ function table(config: TablePage, rows: Row[], state: State, seasons: number[]):
 
 export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> => async ({ request, env }) => {
   const { key, title, tabs } = config;
-  const seasons = (await env.DB.prepare(`SELECT DISTINCT season FROM ${config.table} ORDER BY season DESC`).all<{ season: number }>()).results.map((r) => r.season);
+  // Jumps along the primary key, one row read per season; SELECT DISTINCT would read the whole table.
+  const seasons = (await env.DB.prepare(`WITH RECURSIVE s(season) AS (
+      SELECT MAX(season) FROM ${config.table}
+      UNION ALL SELECT (SELECT MAX(season) FROM ${config.table} WHERE season < s.season) FROM s WHERE season IS NOT NULL
+    ) SELECT season FROM s WHERE season IS NOT NULL`).all<{ season: number }>()).results.map((r) => r.season);
   const heading = `<div class="page-header"><h1>${title}</h1></div>`;
   if (!seasons.length) return page(request, title, key, `${heading}<p class="empty-note">No data yet.</p>`);
 

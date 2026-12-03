@@ -1,7 +1,9 @@
 """Run: python tests/test_aggregate.py   (needs data/pbp from pipeline/download.py)"""
 import json
 import pathlib
+import shutil
 import sys
+import tempfile
 
 import numpy as np
 import pandas as pd
@@ -73,6 +75,25 @@ def test_game_score_and_lines():
     a.onice_rows(d | {"id": 8}, pd.DataFrame(), [s[:4] + [10] for s in shifts], units)  # 10 s is not a game played
     lines = a.line_table(units, {i: f"P{i}" for i in range(1, 11)}, {1: "AAA", 2: "BBB"})
     assert sorted(zip(lines.position, lines.toi, lines.gp)) == [("D", 3010, 1), ("F", 3010, 1)]
+
+
+def test_incremental_equals_full():
+    paths = sorted((ROOT / "data" / "pbp").glob("202502*.json"))[:6]
+    root = a.ROOT
+    with tempfile.TemporaryDirectory() as tmp:
+        a.ROOT = pathlib.Path(tmp)  # the store goes here; models and code are read from the real root
+        shutil.copytree(root / "xg", a.ROOT / "xg")
+        shutil.copytree(root / "pipeline", a.ROOT / "pipeline")
+        shutil.copy(root / "requirements.txt", a.ROOT)
+        try:
+            a.game_results(2025, paths[:2] + paths[4:])
+            grown = a.season_tables(2025, paths)
+            shutil.rmtree(a.ROOT / "data")
+            full = a.season_tables(2025, paths)
+        finally:
+            a.ROOT = root
+    for x, y in zip(grown, full):
+        pd.testing.assert_frame_equal(x, y, check_like=True)  # column order may differ
 
 
 def test_golden_xg():

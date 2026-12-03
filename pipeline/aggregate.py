@@ -419,40 +419,84 @@ def load_shifts(path):
     return [row for row in json.loads(file.read_text())["rows"] if row[1] in teams]  # a few charts have stray rows
 
 
-def season_tables(year, paths):
+def compute_games(paths):
+    """The per-game results, which never change once computed: [(teams, goalies, skaters, info)]."""
     shots = score_shots(paths)
     by_game = dict(tuple(shots.groupby("gameId")))
-    team_rows, goalie_rows, skater_frames, dates, abbrev, players, last_team = [], [], [], {}, {}, {}, {}
-    without_shifts = 0
-    units, surnames = {}, {}
+    out = []
     for path in paths:
         d = json.loads(path.read_text())
         shifts = load_shifts(path)
-        without_shifts += not shifts
-        gid = d["id"]
-        dates[gid] = d["gameDate"]
-        for side in ("homeTeam", "awayTeam"):
-            abbrev[d[side]["id"]] = d[side]["abbrev"]
-        for p in d["rosterSpots"]:
-            surnames[p["playerId"]] = p["lastName"]["default"]
-            players[p["playerId"]] = (f"{p['firstName']['default']} {p['lastName']['default']}", p.get("headshot"), p["positionCode"])
-            if dates[gid] >= last_team.get(p["playerId"], ("",))[0]:
-                last_team[p["playerId"]] = (dates[gid], p["teamId"])
+        gid, units = d["id"], {}
         game_shots = by_game.get(gid, shots.iloc[:0])
         t, g = game_rows(d, game_shots, shifts)
-        team_rows.append(frame(t, gid))
-        goalie_rows.append(goalie_game_score(frame(g, gid)))
         rows = skater_rows(d, game_shots) + onice_rows(d, game_shots, shifts, units)
-        # one row per player and strength before the score, so each term is counted once
-        per_game = frame(rows, gid).groupby(["id", "gameId", "strength"], as_index=False).sum(min_count=1)
-        skater_frames.append(skater_game_score(per_game))
+        # one row per id and strength: small to store, and each Game Score term is counted once
+        t, g, per_game = (frame(x, gid).groupby(["id", "gameId", "strength"], as_index=False).sum(min_count=1)
+                          for x in (t, g, rows))
+        info = {"id": gid, "date": d["gameDate"], "shifts": bool(shifts),
+                "abbrev": {d[side]["id"]: d[side]["abbrev"] for side in ("homeTeam", "awayTeam")},
+                "roster": [(p["playerId"], f"{p['firstName']['default']} {p['lastName']['default']}",
+                            p["lastName"]["default"], p.get("headshot"), p["positionCode"], p["teamId"])
+                           for p in d["rosterSpots"]],
+                "units": {key: dict(stats) for key, stats in units.items()}}
+        out.append((t, goalie_game_score(g), skater_game_score(per_game), info))
+    return out
+
+
+def game_results(year, paths):
+    """compute_games for a season, computing only games that are new or changed since the stored run.
+
+    Returns (teams, goalies, skaters) per-game frames and the info of each game in path order.
+    """
+    file = ROOT / "data" / "season" / f"games-{year}.pkl"
+    code = fingerprint([])
+    store = pd.read_pickle(file) if file.exists() else {}  # only ever our own output
+    if store.get("code") != code:
+        store = {"code": code, "stamps": {}, "info": {}, "frames": None}
+    stamps = {int(p.stem): stamp(p) for p in paths}
+    stale = [p for p in paths if store["stamps"].get(int(p.stem)) != stamps[int(p.stem)]]
+    if stale or set(store["stamps"]) != set(stamps):
+        new = compute_games(stale) if stale else []
+        keep = set(stamps) - {int(p.stem) for p in stale}
+        frames = []
+        for k in range(3):
+            parts = [g[k] for g in new]
+            if store["frames"] is not None:
+                parts.insert(0, store["frames"][k][store["frames"][k].gameId.isin(keep)])
+            # game order, so that sums do not depend on when each game was computed
+            frames.append(pd.concat(parts, ignore_index=True).sort_values("gameId", kind="stable", ignore_index=True))
+        info = {i: v for i, v in store["info"].items() if i in keep} | {g[3]["id"]: g[3] for g in new}
+        store = {"code": code, "stamps": stamps, "info": info, "frames": frames}
+        file.parent.mkdir(parents=True, exist_ok=True)
+        pd.to_pickle(store, file)
+    print(f"{year}: {len(stale)} games computed", flush=True)
+    return *store["frames"], [store["info"][int(p.stem)] for p in paths]
+
+
+def season_tables(year, paths):
+    team_games, goalie_games, skater_games, infos = game_results(year, paths)
+    dates, abbrev, players, last_team, units, surnames = {}, {}, {}, {}, {}, {}
+    for info in infos:
+        dates[info["id"]] = info["date"]
+        abbrev |= info["abbrev"]
+        for player, name, surname, headshot, position, team in info["roster"]:
+            surnames[player] = surname
+            players[player] = (name, headshot, position)
+            if info["date"] >= last_team.get(player, ("",))[0]:
+                last_team[player] = (info["date"], team)
+        for key, stats in info["units"].items():
+            total = units.setdefault(key, defaultdict(float))
+            for name, value in stats.items():
+                total[name] += value
+    without_shifts = sum(not info["shifts"] for info in infos)
 
     if without_shifts:  # their skaters get no ice time, so per 60 values run slightly high
         print(f"{year}: {without_shifts} games without a shift chart")
-    teams = windows(pd.concat(team_rows, ignore_index=True), dates)
-    goalies = windows(pd.concat(goalie_rows, ignore_index=True), dates)
+    teams = windows(team_games, dates)
+    goalies = windows(goalie_games, dates)
     teams.insert(0, "abbrev", teams.id.map(abbrev))
-    skaters = windows(pd.concat(skater_frames, ignore_index=True), dates)
+    skaters = windows(skater_games, dates)
     skaters.insert(0, "position", skaters.id.map(lambda i: players[i][2]))
     for df in (goalies, skaters):
         df.insert(0, "headshot", df.id.map(lambda i: players[i][1]))
@@ -465,6 +509,12 @@ def season_tables(year, paths):
     return teams, goalies, skaters, lines
 
 
+def stamp(path):
+    """Changes when a game's saved files do."""
+    shifts = path.parent.parent / "shifts" / path.name
+    return path.stat().st_size, shifts.stat().st_size if shifts.exists() else 0
+
+
 def fingerprint(paths):
     """Changes when a season's result can change: the calculating code, the models or its game files."""
     h = hashlib.sha1()
@@ -472,8 +522,7 @@ def fingerprint(paths):
     for file in code + sorted(f for f in (ROOT / "xg").iterdir() if f.is_file()):
         h.update(file.read_bytes())
     for p in paths:
-        shifts = p.parent.parent / "shifts" / p.name
-        h.update(f"{p.name} {p.stat().st_size} {shifts.stat().st_size if shifts.exists() else 0};".encode())
+        h.update(f"{p.name} {stamp(p)};".encode())
     return h.hexdigest()[:16]
 
 
@@ -500,6 +549,9 @@ def main(years):
             raise SystemExit(f"no games for {year}: run pipeline/download.py first")
         results.append(cached_season(year, paths))
         print(f"{year}: {len(paths)} games in {time.time() - start:.0f}s", flush=True)
+    # only the season still being played gains games; keep the CI cache small
+    for year in years[:-1]:
+        (ROOT / "data" / "season" / f"games-{year}.pkl").unlink(missing_ok=True)
     cards = highlights(*results[-1][:3], results[-1][0].attrs["through"])
     frames = {name: pd.concat(parts, ignore_index=True) for name, parts in zip(d1.TABLES, zip(*results))}
     (ROOT / "data" / "d1.sql").write_text(d1.script(frames, cards))
