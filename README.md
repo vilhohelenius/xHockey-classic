@@ -86,5 +86,7 @@ On macOS xgboost needs `brew install libomp`.
 No keys or IDs are committed. Use GitHub Actions secrets (`CF_ACCOUNT_ID`,
 `CF_API_TOKEN`, `CF_D1_DATABASE_ID`) in CI and `.dev.vars` (gitignored) locally.
 
+The Teams page has a Playoff odds tab (`/teams?tab=odds`) with the same forecast for all 32 teams.
+
 The team card's projected points and playoff odds are read at the daily update from the owner's Morning Hockey
 database (`pipeline/odds.py`). Without that database the card is shown without them.

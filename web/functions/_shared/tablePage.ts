@@ -10,6 +10,7 @@ export interface TablePage extends Spec {
   title: string;
   nameLabel: string;
   table: string;
+  extraTab?: string; // a link after the column tabs, to a view of its own
   teamGames?: boolean; // default minimum GP follows the teams' games
   team: (row: Row) => string;
   nameCell: (row: Row) => string;
@@ -158,7 +159,7 @@ export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> 
     const strength = own ?? ((tabs[state.tab] as Tab).strength ? config.strength : state.strength);
     const window = own && !(tabs[tab] as Tab).anyWindow ? "season" : state.window;
     return `<a class="standings-tab${tab === state.tab ? " active" : ""}" href="${href(state, { tab, strength, window, sort: sortChange.sort, dir: "desc" }, seasons)}">${tabs[tab].label}</a>`;
-  }).join("");
+  }).join("") + (config.extraTab ?? "");
   const sides = tabs[state.tab].sided
     ? `<div class="side-picker">${(["for", "against"] as Side[]).map((side) =>
         `<a class="filter-btn${side === state.side ? " active" : ""}" href="${href(state, { side, sort: state.sort.replace(/_(for|against)$/, `_${side}`) }, seasons)}">${side === "for" ? "For" : "Against"}</a>`).join("")}</div>`

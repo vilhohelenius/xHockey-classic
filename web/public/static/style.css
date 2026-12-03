@@ -600,3 +600,24 @@ main > .stat-card, .team-card > .stat-card { margin-bottom: 14px; }
 .forecast .sc-forecast li b { margin: 0; line-height: 1.1; }
 .sc-forecast text { text-anchor: middle; fill: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 8px; }
 .sc-forecast text.sc-sub { fill: var(--muted); font-family: inherit; font-weight: 400; font-size: 3.2px; }
+
+/* Teams: playoff odds tab. */
+.po-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 16px; }
+.po { width: 100%; }
+.po th a { display: flex; align-items: center; gap: 6px; }
+.po th, .po td { padding: 3px 8px; text-align: right; }
+.po th:first-child { text-align: left; }
+.po-group th { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); }
+.po-out { border-top: 3px solid var(--accent); }
+.po { border-collapse: collapse; }
+.po-chip { display: inline-block; min-width: 3.4em; padding: 2px 6px; border-radius: 0 0 8px 0; text-align: right; background: color-mix(in srgb, var(--accent) var(--a), transparent); }
+.po-rounds { display: flex; flex-wrap: wrap; gap: 6px; }
+.po-rounds input { position: absolute; opacity: 0; }
+.po-rounds label { padding: 6px 12px; border: 1px solid var(--border); border-radius: 0 0 10px 0; cursor: pointer; }
+.po-rounds input:checked + label { border-color: var(--accent); box-shadow: inset 0 -3px var(--accent); font-weight: 700; }
+.po-rounds input:focus-visible + label { outline: 2px solid var(--text); }
+.po-panel { display: none; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 24px; margin-top: 12px; }
+#po-r0:checked ~ .po-p0, #po-r1:checked ~ .po-p1, #po-r2:checked ~ .po-p2, #po-r3:checked ~ .po-p3, #po-r4:checked ~ .po-p4 { display: grid; }
+@media (max-width: 480px) { .po th, .po td { padding: 3px 3px; font-size: 0.85rem; } .po img { display: none !important; } }
+/* Many tabs on a narrow screen: the row scrolls, not the page. */
+.standings-tab-picker { overflow-x: auto; max-width: 100%; min-width: 0; }

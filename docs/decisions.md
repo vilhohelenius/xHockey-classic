@@ -326,6 +326,11 @@ value (longer is better, also for goals against); the star marks the best. Every
 - Replaces the page header; tiles coloured by league rank. The WAR top 5 became a table of every player by part.
 - The record is shown as points and games: the data holds no overtime loss split for the header.
 
+## Playoff odds tab (2026-12-03)
+- `/teams?tab=odds` shows the stored forecast for all 32 teams: wild card tables by conference (ordered by
+  projected points) and bars round by round. The simulation stays in Morning Hockey.
+- No draft odds, risers or in-game updates.
+
 ## Playoff forecast (2026-12-03)
 
 - Taken from the owner's Morning Hockey season simulation (`season_sim`), not computed here. `pipeline/odds.py`
