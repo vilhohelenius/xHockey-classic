@@ -9,7 +9,8 @@ import json
 # table -> descriptive columns kept outside the JSON
 TABLES = {"team_rows": ["abbrev"], "goalie_rows": ["name", "team", "headshot"],
           "skater_rows": ["name", "team", "headshot", "position"],
-          "line_rows": ["name", "team", "position"]}
+          "line_rows": ["name", "team", "position"],
+          "rapm_rows": ["name", "team", "position"]}
 KEY = ["season", "window", "id"]
 
 
@@ -46,7 +47,7 @@ def upserts(table, info, df):
 
 def script(frames, cards):
     """frames: {table: aggregate frame with an id column}; cards: the highlights frame."""
-    lines = [line for table, info in TABLES.items() for line in upserts(table, info, frames[table])]
+    lines = [line for table, info in TABLES.items() if table in frames for line in upserts(table, info, frames[table])]
     # The cards are a few dozen rows: replaced as a whole.
     lines += ["DROP TABLE IF EXISTS highlights;",
               f"CREATE TABLE highlights ({', '.join(cards.columns)});"]

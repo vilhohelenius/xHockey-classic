@@ -27,3 +27,5 @@ node_modules/
 *.db
 
 .DS_Store
+
+roadmap.md
