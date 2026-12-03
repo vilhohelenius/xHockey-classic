@@ -298,3 +298,7 @@ the one before it.
 
 WAR rates are per 84 games (was 82) in every season, so that seasons compare; the schedule grew in 2026-27.
 Column keys (`war82`, `box_war82`) are unchanged to keep old links working.
+
+`/compare` (up to five skaters, goalies or teams) shows small cards and then one row per pick for each
+measure, because five full cards do not fit a phone. Bar length follows the percentile or league rank, else the
+value (fewer goals against is a shorter bar); the star marks the best. Everything comes from existing rows.

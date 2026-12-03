@@ -1,3 +1,4 @@
+import { compareView, resolve } from "../functions/_shared/compare.ts";
 import { lineNames } from "../functions/_shared/tablePage.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -128,4 +129,18 @@ test("a line is found by a player's first name too", () => {
 test("lines are 5on5 season only and default to forward lines", () => {
   const state = parseState(new URLSearchParams("strength=pp&window=l10"), [20262027], LINES);
   assert.deepEqual([state.strength, state.window, state.pos], ["5on5", "season", "F"]);
+});
+
+test("a typed name resolves only when it means one player", () => {
+  const options = [{ id: "1", name: "Sebastian Aho", label: "Sebastian Aho (CAR)" }, { id: "2", name: "Sebastian Aho", label: "Sebastian Aho (PIT)" }, { id: "3", name: "Connor McDavid", label: "Connor McDavid (EDM)" }];
+  assert.deepEqual(["sebastian aho (pit)", "Sebastian Aho", "mcdav", ""].map((q) => resolve(q, options)), ["2", undefined, "3", undefined]);
+});
+
+test("goals against: the better rank has the shorter bar and the star", () => {
+  const team = (id: string, ga: number, rank: number) => ({ id, name: id, team: id, row: { gp: 10, c_ga5: ga, r_ga5: rank } });
+  const html = compareView("teams", seasons, seasons[0], [team("BOS", 2, 1), team("TOR", 4, 20)], []);
+  const [first, second] = html.split("<h3>GA/60</h3>")[1].split("</ul>")[0].split("</li>");
+  assert.match(first, /width:3\.1%[\s\S]*★/);
+  assert.match(second, /width:62\.5%/);
+  assert.doesNotMatch(second, /★/);
 });

@@ -14,6 +14,7 @@ const NAV = [
   { key: "players", href: "/players", label: `${icon("user")}Players` },
   { key: "lines", href: "/lines", label: `${icon("lines")}Lines` },
   { key: "goalies", href: "/goalies", label: `${icon("mask")}Goalies` },
+  { key: "compare", href: "/compare", label: `${icon("chart")}Compare` },
   { key: "glossary", href: "/glossary", label: `${icon("info")}Glossary` },
 ];
 

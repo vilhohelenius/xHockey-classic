@@ -483,3 +483,25 @@ main > .stat-card, .team-card > .stat-card { margin-bottom: 14px; }
 .rank { display: inline-block; min-width: 2.2em; padding: 1px 4px; border: 1px solid var(--border); font-weight: 600; }
 .rank-high { background: var(--accent); color: var(--on-accent); }
 .rank-low { border-style: dashed; color: var(--muted); }
+
+/* Comparison */
+.cmp-add { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 14px; }
+.cmp-add input, .cmp-add select { font: inherit; padding: 5px 10px; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; max-width: 100%; }
+.cmp-cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.cmp-cards li { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; margin: 0; border-top: 4px solid var(--team); }
+.cmp-cards a { color: inherit; font-weight: 600; }
+.cmp-cards .cmp-remove { font-weight: 400; font-size: 0.75rem; color: var(--muted); }
+.cmp-rows + h3, .stat-card h2 + h3 { margin-top: 4px; }
+.stat-card h3:has(+ .cmp-rows) { border: 0; padding: 0; font-family: inherit; font-size: 0.8rem; color: var(--muted); }
+.cmp-rows { list-style: none; padding: 0; margin: 0 0 12px; }
+.cmp-row { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 4.5rem 4rem; gap: 8px; align-items: center; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.cmp-row.best { font-weight: 600; }
+.cmp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-track { height: 10px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.cmp-fill { display: block; height: 100%; background: var(--accent); }
+.cmp-value { text-align: right; }
+.cmp-note { color: var(--muted); font-size: 0.75rem; }
+@media (max-width: 600px) {
+  .cmp-row { grid-template-columns: minmax(0, 1fr) 4.5rem 3.5rem; row-gap: 0; }
+  .cmp-name { grid-column: 1 / -1; font-size: 0.8rem; }
+}

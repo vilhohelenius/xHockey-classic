@@ -11,7 +11,7 @@ export const onRequestGet: PagesFunction<{ DB: D1Database }> = async ({ request,
   const stored = (await env.DB.prepare(`WITH RECURSIVE s(season) AS (
       SELECT MAX(season) FROM war_rows
       UNION ALL SELECT (SELECT MAX(season) FROM war_rows WHERE season < s.season) FROM s WHERE season IS NOT NULL
-    ) SELECT w.season, name, team, headshot, position, gp, json_extract(data, '$.all') AS stats
+    ) SELECT w.season, id, name, team, headshot, position, gp, json_extract(data, '$.all') AS stats
       FROM s CROSS JOIN war_rows w ON w.season = s.season AND w."window" = 'season' AND w.id = ?
       ORDER BY w.season DESC`).bind(Number(id)).all<Row>()).results;
   if (!stored.length) return missing();

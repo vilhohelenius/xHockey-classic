@@ -7,7 +7,7 @@ import { seasonLabel } from "./table.ts";
 const num = (row: Row | undefined, key: string) => Number(row?.[key] ?? 0);
 const signed = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`;
 
-const GROUPS: [string, [string, string, (v: number) => string][]][] = [
+export const GROUPS: [string, [string, string, (v: number) => string][]][] = [
   ["Results", [["ptspct", "Points %", (v) => v.toFixed(1)]]],
   ["5on5 goals", [["gf5", "GF/60", (v) => v.toFixed(2)], ["ga5", "GA/60", (v) => v.toFixed(2)], ["gfpct", "GF%", (v) => v.toFixed(1)]]],
   ["5on5 expected goals", [["xgf5", "xGF/60", (v) => v.toFixed(2)], ["xga5", "xGA/60", (v) => v.toFixed(2)], ["xgfpct", "xGF%", (v) => v.toFixed(1)]]],
@@ -46,7 +46,8 @@ export function teamCard(abbrev: string, selected: number, seasons: number[], se
     : `<p class="empty-note">No WAR values for this season.</p>`;
 
   return `<div class="player-head"><img src="https://assets.nhle.com/logos/nhl/svg/${abbrev}_light.svg" alt="" width="96" height="96">
-      <div><h1>${TEAM_NAMES[abbrev] ?? abbrev}</h1><p class="subtitle">Team card · ${seasonLabel(selected)}</p></div></div>
+      <div><h1>${TEAM_NAMES[abbrev] ?? abbrev}</h1><p class="subtitle">Team card · ${seasonLabel(selected)}</p>
+        <a class="filter-btn" href="/compare?type=teams&amp;season=${selected}&amp;id=${abbrev}">Compare</a></div></div>
     <nav class="season-picker" aria-label="Season">${picker}</nav>
     <div class="big-stats">${big("Games", String(num(season, "gp")))}${big("Points", String(num(season, "pts")))}${big("NHL rank", num(season, "r_ptspct") ? String(num(season, "r_ptspct")) : "–")}${big("Team WAR", num(season, "war").toFixed(1))}</div>
     ${stats}
