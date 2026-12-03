@@ -1,5 +1,5 @@
 // URL parameters -> filter state, sorting and number formatting. Pure, so it can be tested with node.
-import { GOALIE_TABS, SKATER_TABS, TEAM_TABS, type Column, type Format, type Row, type Side, type Tab, type View } from "./stats.ts";
+import { GOALIE_TABS, LINE_TABS, SKATER_TABS, TEAM_TABS, type Column, type Format, type Row, type Side, type Tab, type View } from "./stats.ts";
 
 export const STRENGTHS = { all: "All strengths", "5on5": "5on5", ev: "Even strength", pp: "Power play", pk: "Penalty kill" };
 export const WINDOWS = { season: "Season", l10: "L10", l20: "L20" };
@@ -11,9 +11,12 @@ export interface Spec {
   tabs: Record<string, Tab>;
   strength: string;
   skaters?: boolean; // position and name filters
+  positions?: Record<string, string>; // choices of the position filter, the first is the default
+  fixed?: boolean; // only the page's strength and the whole season are stored
 }
 
-export const SKATERS: Spec = { tabs: SKATER_TABS, strength: "all", skaters: true };
+export const SKATERS: Spec = { tabs: SKATER_TABS, strength: "all", skaters: true, positions: POSITIONS };
+export const LINES: Spec = { tabs: LINE_TABS, strength: "5on5", skaters: true, positions: { F: "Forward lines", D: "Defense pairs" }, fixed: true };
 export const TEAMS: Spec = { tabs: TEAM_TABS, strength: "5on5" };
 export const GOALIES: Spec = { tabs: GOALIE_TABS, strength: "all" };
 
@@ -51,12 +54,12 @@ export function parseState(q: URLSearchParams, seasons: number[], spec: Spec = T
   return {
     spec,
     season: seasons.includes(season) ? season : seasons[0],
-    strength: pick(q.get("strength"), STRENGTHS, spec.strength),
-    window: pick(q.get("window"), WINDOWS, "season"),
+    strength: spec.fixed ? spec.strength : pick(q.get("strength"), STRENGTHS, spec.strength),
+    window: spec.fixed ? "season" : pick(q.get("window"), WINDOWS, "season"),
     view: pick<View>(q.get("view"), VIEWS, "total"),
     tab,
     side,
-    pos: spec.skaters ? pick(q.get("pos"), POSITIONS, "all") : "all",
+    pos: spec.positions ? pick(q.get("pos"), spec.positions, Object.keys(spec.positions)[0]) : "all",
     q: spec.skaters ? (q.get("q") ?? "").trim().slice(0, 40) : "",
     teams: q.getAll("team").filter((t) => /^[A-Z]{3}$/.test(t)),
     mingp: mingp ? Math.max(0, Math.floor(Number(mingp) || 0)) : null,
@@ -84,7 +87,7 @@ export function href(state: State, change: Partial<State>, seasons: number[]): s
 export function matches(row: Row, state: State): boolean {
   const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const position = String(row.position);
-  if (state.pos !== "all" && !(state.pos === "F" ? "CLR".includes(position) : position === state.pos)) return false;
+  if (state.pos !== "all" && !(state.pos === "F" ? "CLRF".includes(position) : position === state.pos)) return false;
   return !state.q || plain(String(row.name)).includes(plain(state.q));
 }
 

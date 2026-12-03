@@ -5,6 +5,7 @@ percentages, per game and per 60 are derived when displayed.
 
 Usage: python pipeline/aggregate.py 2024 2025 2026
 """
+import hashlib
 import json
 import pathlib
 import sys
@@ -121,7 +122,11 @@ def rosters(d, shifts):
     return team_of, {p["playerId"] for p in d["rosterSpots"] if p["positionCode"] == "G"}
 
 
-def onice_rows(d, shots, shifts):
+LINE_MIN_TOI = 50 * 60  # seconds at 5on5 in a season
+UNITS = {"F": ("CLR", 3), "D": ("D", 2)}  # forward lines and defense pairs
+
+
+def onice_rows(d, shots, shifts, units=None):
     """On-ice, off-ice, zone start and ice time stats of skaters as (player, strength, {stat: value})."""
     if not shifts:
         return []
@@ -135,6 +140,20 @@ def onice_rows(d, shots, shifts):
     for player, _, period, start, _ in shifts:
         starts[period, start].add(player)
 
+    position = {p["playerId"]: p["positionCode"] for p in d["rosterSpots"]}
+
+    def units_on(on_ice, team):
+        for kind, (codes, size) in UNITS.items():
+            ids = tuple(sorted(i for i in on_ice if team_of[i] == team and position.get(i, "-") in codes))
+            if len(ids) == size:
+                yield team, kind, ids
+
+    def add_unit(key, name, value):
+        stats = units.setdefault(key, defaultdict(float))
+        stats[name] += value
+        if name == "toi":
+            stats[f"game {d['id']}"] = 1
+
     toi, on, total = defaultdict(int), defaultdict(float), defaultdict(float)
     zones = []
     for seconds in ice.values():
@@ -143,6 +162,10 @@ def onice_rows(d, shots, shifts):
             by_team = {home: strength(code, True), away: strength(code, False)}
             for player in second & skaters:
                 toi[player, by_team[team_of[player]]] += 1
+            if units is not None and by_team[home] == "5on5":
+                for team in (home, away):
+                    for key in units_on(second & skaters, team):
+                        add_unit(key, "toi", 1)
 
     for p in plays_of(d):
         typ, det, code = p["typeDescKey"], p.get("details", {}), p.get("situationCode")
@@ -168,6 +191,10 @@ def onice_rows(d, shots, shifts):
         now = seconds[max(t - 1, 0)] if max(t - 1, 0) < len(seconds) else set()
         for team in (owner, other[owner]):
             side, s = "for" if team == owner else "against", strength(code, team == home)
+            if units is not None and s == "5on5":
+                for key in units_on(now & skaters, team):
+                    for name, value in stats.items():
+                        add_unit(key, f"{name}_{side}", value)
             for name, value in stats.items():
                 total[team, s, f"{name}_{side}"] += value
                 for player in now & skaters:
@@ -321,6 +348,37 @@ def skater_rows(d, shots):
     return rows
 
 
+def skater_game_score(df):
+    """Adds "gs" to a skater's rows of one game. The on-ice terms count at 5on5 only."""
+    names = {"goals": "goals", "a1": "a1", "a2": "a2", "sog": "sog", "blocks": "blocks",
+             "pen_drawn": "penalties_drawn", "pen_taken": "penalties", "fo_won": "faceoffs_won", "fo_lost": "faceoffs_lost"}
+    onice = {"cf5": "on_attempts_for", "ca5": "on_attempts_against", "gf5": "on_goals_for", "ga5": "on_goals_against"}
+    values = df.reindex(columns=[*names.values(), *onice.values()]).fillna(0)
+    five = df.strength == "5on5"
+    terms = {k: values[v] for k, v in names.items()} | {k: values[v].where(five, 0) for k, v in onice.items()}
+    return df.assign(gs=adjust.game_score(pd.DataFrame(terms), adjust.SKATER_GS))
+
+
+def goalie_game_score(df):
+    values = df.reindex(columns=["goals", "sog"]).fillna(0)
+    terms = pd.DataFrame({"goals_against": values.goals, "saves": values.sog - values.goals})
+    return df.assign(gs=adjust.game_score(terms, adjust.GOALIE_GS))
+
+
+def line_table(units, names, abbrev):
+    """Season totals of the lines and pairs with enough 5on5 ice time, one row each."""
+    rows = []
+    for (team, kind, ids), stats in units.items():
+        if stats["toi"] < LINE_MIN_TOI:
+            continue
+        key = hashlib.sha1(f"{team} {ids}".encode()).hexdigest()[:12]  # a stable id for the upsert
+        rows.append({"id": int(key, 16), "window": "season", "strength": "5on5", "team": abbrev[team], "position": kind,
+                     "name": " – ".join(sorted(names[i] for i in ids)),
+                     "gp": sum(k.startswith("game ") for k in stats),
+                     **{k: v for k, v in stats.items() if not k.startswith("game ")}})
+    return pd.DataFrame(rows)
+
+
 def frame(rows, game_id):
     return pd.DataFrame([{"id": k, "gameId": game_id, "strength": s, **v} for k, s, v in rows])
 
@@ -365,6 +423,7 @@ def season_tables(year, paths):
     by_game = dict(tuple(shots.groupby("gameId")))
     team_rows, goalie_rows, skater_frames, dates, abbrev, players, last_team = [], [], [], {}, {}, {}, {}
     without_shifts = 0
+    units, surnames = {}, {}
     for path in paths:
         d = json.loads(path.read_text())
         shifts = load_shifts(path)
@@ -374,14 +433,18 @@ def season_tables(year, paths):
         for side in ("homeTeam", "awayTeam"):
             abbrev[d[side]["id"]] = d[side]["abbrev"]
         for p in d["rosterSpots"]:
+            surnames[p["playerId"]] = p["lastName"]["default"]
             players[p["playerId"]] = (f"{p['firstName']['default']} {p['lastName']['default']}", p.get("headshot"), p["positionCode"])
             if dates[gid] >= last_team.get(p["playerId"], ("",))[0]:
                 last_team[p["playerId"]] = (dates[gid], p["teamId"])
         game_shots = by_game.get(gid, shots.iloc[:0])
         t, g = game_rows(d, game_shots, shifts)
         team_rows.append(frame(t, gid))
-        goalie_rows.append(frame(g, gid))
-        skater_frames.append(frame(skater_rows(d, game_shots) + onice_rows(d, game_shots, shifts), gid))
+        goalie_rows.append(goalie_game_score(frame(g, gid)))
+        rows = skater_rows(d, game_shots) + onice_rows(d, game_shots, shifts, units)
+        # one row per player and strength before the score, so each term is counted once
+        per_game = frame(rows, gid).groupby(["id", "gameId", "strength"], as_index=False).sum(min_count=1)
+        skater_frames.append(skater_game_score(per_game))
 
     if without_shifts:  # their skaters get no ice time, so per 60 values run slightly high
         print(f"{year}: {without_shifts} games without a shift chart")
@@ -394,10 +457,11 @@ def season_tables(year, paths):
         df.insert(0, "headshot", df.id.map(lambda i: players[i][1]))
         df.insert(0, "team", df.id.map(lambda i: abbrev[last_team[i][1]]))
         df.insert(0, "name", df.id.map(lambda i: players[i][0]))
-    for df in (teams, goalies, skaters):
+    lines = line_table(units, surnames, abbrev)
+    for df in (teams, goalies, skaters, lines):
         df.insert(0, "season", year * 10000 + year + 1)
     teams.attrs["through"] = max(dates.values())
-    return teams, goalies, skaters
+    return teams, goalies, skaters, lines
 
 
 def main(years):
@@ -410,7 +474,7 @@ def main(years):
             raise SystemExit(f"no games for {year}: run pipeline/download.py first")
         results.append(season_tables(year, paths))
         print(f"{year}: {len(paths)} games in {time.time() - start:.0f}s", flush=True)
-    cards = highlights(*results[-1], results[-1][0].attrs["through"])
+    cards = highlights(*results[-1][:3], results[-1][0].attrs["through"])
     frames = {name: pd.concat(parts, ignore_index=True) for name, parts in zip(d1.TABLES, zip(*results))}
     (ROOT / "data" / "d1.sql").write_text(d1.script(frames, cards))
     for name, df in frames.items():

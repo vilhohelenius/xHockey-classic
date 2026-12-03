@@ -8,7 +8,8 @@ import json
 
 # table -> descriptive columns kept outside the JSON
 TABLES = {"team_rows": ["abbrev"], "goalie_rows": ["name", "team", "headshot"],
-          "skater_rows": ["name", "team", "headshot", "position"]}
+          "skater_rows": ["name", "team", "headshot", "position"],
+          "line_rows": ["name", "team", "position"]}
 KEY = ["season", "window", "id"]
 
 

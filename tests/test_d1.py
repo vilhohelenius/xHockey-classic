@@ -27,9 +27,9 @@ def test_upsert_writes_only_changes():
         db.executescript(d1.script(frames(goals), cards))
         return db.total_changes - before - len(cards)
 
-    assert apply(3) == 3  # one row per table
+    assert apply(3) == len(d1.TABLES)  # one row per table
     assert apply(3) == 0
-    assert apply(4) == 3
+    assert apply(4) == len(d1.TABLES)
     name, data = db.execute("SELECT name, data FROM skater_rows").fetchone()
     assert name == "O'Hara" and json.loads(data) == {"all": {"goals": 4, "xg": 1.2346}, "5on5": {}}
 

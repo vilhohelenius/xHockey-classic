@@ -60,6 +60,20 @@ def test_on_ice_boundaries():
     assert (s.toi[11], s.toi[12]) == (10, 20)
 
 
+def test_game_score_and_lines():
+    df = pd.DataFrame({"strength": ["5on5", "pp"], "goals": [1, 0], "on_attempts_for": [10, 5]})
+    assert np.allclose(a.skater_game_score(df).gs, [0.75 + 0.5, 0])  # on-ice terms at 5on5 only
+    d = {"id": 7, "homeTeam": {"id": 1}, "awayTeam": {"id": 2}, "plays": [],
+         "rosterSpots": [{"playerId": i, "teamId": 1, "positionCode": c} for i, c in zip((1, 2, 3, 4, 5), "CLRDD")]
+         + [{"playerId": i, "teamId": 2, "positionCode": "C"} for i in (6, 7, 8, 9, 10)]
+         + [{"playerId": i, "teamId": t, "positionCode": "G"} for i, t in ((30, 1), (31, 2))]}
+    shifts = [[i, 1, 1, 0, 3000] for i in (1, 2, 3, 4, 5, 30)] + [[i, 2, 1, 0, 3000] for i in (6, 7, 8, 9, 10, 31)]
+    units = {}
+    a.onice_rows(d, pd.DataFrame(), shifts, units)
+    lines = a.line_table(units, {i: f"P{i}" for i in range(1, 11)}, {1: "AAA", 2: "BBB"})
+    assert sorted(zip(lines.position, lines.toi, lines.gp)) == [("D", 3000, 1), ("F", 3000, 1)]
+
+
 def test_golden_xg():
     gold = pd.read_csv(ROOT / "tests" / "golden_2024020001.csv")
     shots = a.score_shots([ROOT / "data" / "pbp" / "2024020001.json"])

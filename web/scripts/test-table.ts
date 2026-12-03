@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GOALIE_TABS, SKATER_TABS, TEAM_TABS } from "../functions/_shared/stats.ts";
-import { formatValue, GOALIES, href, matches, SKATERS, parseState, shortName, sortRows } from "../functions/_shared/table.ts";
+import { formatValue, GOALIES, href, matches, LINES, SKATERS, parseState, shortName, sortRows } from "../functions/_shared/table.ts";
 
 const seasons = [20262027, 20252026];
 const rows = [
@@ -73,4 +73,9 @@ test("skater columns and filters", () => {
 
 test("short names", () => {
   assert.deepEqual(["Connor McDavid", "J.T. Miller", "James van Riemsdyk"].map(shortName), ["C. McDavid", "J.T. Miller", "J. van Riemsdyk"]);
+});
+
+test("lines are 5on5 season only and default to forward lines", () => {
+  const state = parseState(new URLSearchParams("strength=pp&window=l10"), [20262027], LINES);
+  assert.deepEqual([state.strength, state.window, state.pos], ["5on5", "season", "F"]);
 });

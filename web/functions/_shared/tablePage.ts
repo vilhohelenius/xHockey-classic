@@ -2,11 +2,11 @@
 import { CONFERENCES } from "./divisions.ts";
 import { escapeHtml, page } from "./layout.ts";
 import type { Row, Side } from "./stats.ts";
-import { formatValue, href, matches, parseState, POSITIONS, seasonLabel, shortName, sortRows, STRENGTHS, VIEWS, WINDOWS, type Spec, type State } from "./table.ts";
+import { formatValue, href, matches, parseState, seasonLabel, shortName, sortRows, STRENGTHS, VIEWS, WINDOWS, type Spec, type State } from "./table.ts";
 import { teamColor } from "./teamColors.ts";
 
 export interface TablePage extends Spec {
-  key: "teams" | "players" | "goalies";
+  key: "teams" | "players" | "lines" | "goalies";
   title: string;
   nameLabel: string;
   table: string;
@@ -48,7 +48,7 @@ function teamList(picked: string[], abbrevs: string[]): string {
 
 function filters(config: TablePage, state: State, seasons: number[], abbrevs: string[], defaultGp: number): string {
   const columns = config.tabs[state.tab].columns(state.side);
-  const active = [state.strength !== config.strength, state.window !== "season", state.view !== "total", state.season !== seasons[0], state.teams.length > 0, state.pos !== "all", state.q !== "", state.mingp !== null].filter(Boolean).length;
+  const active = [state.strength !== config.strength, state.window !== "season", state.view !== "total", state.season !== seasons[0], state.teams.length > 0, state.pos !== parseState(new URLSearchParams(), seasons, config).pos, state.q !== "", state.mingp !== null].filter(Boolean).length;
   return `
   <details class="filter-panel">
     <summary class="filter-btn">Filters and sorting${active ? ` (${active})` : ""}</summary>
@@ -56,10 +56,10 @@ function filters(config: TablePage, state: State, seasons: number[], abbrevs: st
       <input type="hidden" name="tab" value="${state.tab}">
       <input type="hidden" name="side" value="${state.side}">
       <select name="season" aria-label="Season">${seasons.map((s) => option(s, seasonLabel(s), s === state.season)).join("")}</select>
-      <select name="strength" aria-label="Strength">${options(STRENGTHS, state.strength)}</select>
-      ${segmented("window", WINDOWS, state.window)}
+      ${config.fixed ? `<span class="filter-note">5on5, whole season</span>` : `<select name="strength" aria-label="Strength">${options(STRENGTHS, state.strength)}</select>
+      ${segmented("window", WINDOWS, state.window)}`}
       ${segmented("view", VIEWS, state.view)}
-      ${config.skaters ? `<select name="pos" aria-label="Position">${options(POSITIONS, state.pos)}</select>
+      ${config.skaters ? `<select name="pos" aria-label="${config.fixed ? "Unit" : "Position"}">${options(config.positions!, state.pos)}</select>
       <input type="search" name="q" aria-label="Player name" placeholder="Search player" value="${escapeHtml(state.q)}" maxlength="40">` : ""}
       <details class="multi-select">
         <summary class="filter-btn">Teams${state.teams.length ? ` (${state.teams.length})` : ""}</summary>
@@ -135,7 +135,7 @@ export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> 
     ${heading}
     ${filters(config, state, seasons, abbrevs, defaultGp)}
     <div class="table-meta"><span>${rows.length} rows${mingp ? ` · min ${mingp} GP` : ""}</span><a href="${state.tab === "overview" ? `/${key}` : `/${key}?tab=${state.tab}`}">Clear filters</a></div>
-    <nav class="standings-tab-picker" aria-label="Column groups">${links}</nav>
+    ${Object.keys(tabs).length > 1 ? `<nav class="standings-tab-picker" aria-label="Column groups">${links}</nav>` : ""}
     ${sides}
     ${rows.length ? table(config, rows, state, seasons) : `<p class="empty-note">No ${key} match these filters.</p>`}
   `);

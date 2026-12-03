@@ -69,6 +69,16 @@ def highlights(teams, goalies, skaters, through):
     card("Most expected goals", "Individual expected goals, all strengths.", "/players?sort=xg",
          skater, skater.xg, "{:.1f}", scored)
 
+    def best_score(window, title):
+        rows = pick(skaters, window, "all")
+        rows = rows[rows.gp >= max(1, round(rows.gp.max() / 2))]
+        card(title, "Average Game Score per game, all strengths.", "/players?sort=gs" + ("" if window == "season" else f"&window={window}"),
+             rows, rows.gs / rows.gp, "{:.2f}", lambda _, r: f"{r.goals:.0f} G, {r.a1 + r.a2:.0f} A in {r.gp:.0f} GP")
+
+    best_score("season", "Best Game Score")
+    if every.gp.max() > 10:
+        best_score("l10", "Best Game Score, last 10")
+
     section = "Goalies this season"
     gsax = goalie.xga - goalie.gsax_goals
     saves = lambda _, r: f"{r.gp:.0f} GP, {r.gsax_goals:.0f} goals on {r.xga:.1f} expected"

@@ -130,6 +130,13 @@ const OTHER: Column[] = [
   count("pim_for", "PIM", "Penalty minutes."),
 ];
 
+/** Game Score covers all situations, so it is shown for "All strengths" only, always as a per game average. */
+const GAME_SCORE: Column = {
+  key: "gs", label: "GS/GP", format: "rate",
+  help: "Average Game Score per game (Dom Luszczyszyn): one number summing goals, assists, shots, blocks, penalties, faceoffs and 5on5 shot attempts and goals; for goalies, saves and goals allowed. All strengths only.",
+  value: (r) => (r.strength === "all" && n(r, "gp") > 0 ? n(r, "gs") / n(r, "gp") : null),
+};
+
 // Goalies. xG here is the goalie model's, on shots on goal; empty net shots have no goalie.
 const GOALIE_XG = "Expected goals against from the goalie model: the summed goal probability of the shots on goal faced.";
 const GSAX_HELP = "Goals saved above expected: xGA minus goals allowed. Positive is better than an average goalie facing the same shots.";
@@ -143,7 +150,7 @@ function gsax(key: string, label: string, help: string, xga: string, goals: stri
 }
 
 const GOALIE_OVERVIEW: Column[] = [
-  GP, TOI,
+  GP, TOI, GAME_SCORE,
   count("sog", "SA", "Shots on goal faced."),
   count("goals", "GA", "Goals allowed. Shootouts and empty net goals are excluded."),
   savePct("sv_pct", "SV%", "Save percentage: share of shots on goal stopped.", "sog", "goals"),
@@ -187,7 +194,7 @@ const sum = (key: string, label: string, help: string, keys: string[], format: F
 const IXG = "Individual expected goals: the summed goal probability of the player's own unblocked attempts.";
 
 const SKATER_OVERVIEW: Column[] = [
-  GP, TOI,
+  GP, TOI, GAME_SCORE,
   count("goals", "G", "Goals. Shootouts are excluded."),
   sum("assists", "A", "Assists, primary and secondary.", ["a1", "a2"]),
   sum("points", "P", "Points: goals and assists.", ["goals", "a1", "a2"]),
@@ -274,6 +281,22 @@ export const SKATER_TABS = {
   onice: { label: "On-ice", sided: false, sort: "on_xgf_pct", columns: (_: Side) => SKATER_ONICE },
   impact: { label: "Impact & usage", sided: false, sort: "rel_xg", columns: (_: Side) => SKATER_IMPACT },
   other: { label: "Other", sided: false, sort: "hits", columns: (_: Side) => SKATER_OTHER },
+};
+
+const LINE_OVERVIEW: Column[] = [
+  GP, TOI,
+  share("xgf_pct", "xGF%", `Share of expected goals while the unit was on the ice at 5on5. ${XG_HELP}`, "xg_for", "xg_against"),
+  share("cf_pct", "CF%", `Share of ${CORSI} while the unit was on the ice.`, "attempts_for", "attempts_against"),
+  share("ff_pct", "FF%", `Share of ${FENWICK} while the unit was on the ice.`, "unblocked_for", "unblocked_against"),
+  share("gf_pct", "GF%", "Share of goals while the unit was on the ice.", "goals_for", "goals_against"),
+  xg("xg_for", "xGF", "The team's expected goals with the unit on the ice."),
+  xg("xg_against", "xGA", "Opponents' expected goals with the unit on the ice."),
+  count("goals_for", "GF", "Goals for with the unit on the ice."),
+  count("goals_against", "GA", "Goals against with the unit on the ice."),
+];
+
+export const LINE_TABS = {
+  overview: { label: "Overview", sided: false, sort: "xgf_pct", columns: (_: Side) => LINE_OVERVIEW },
 };
 
 export const GOALIE_TABS = {
