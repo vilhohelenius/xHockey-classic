@@ -73,9 +73,8 @@ export function playerCard(rows: Row[], selected: number, goalie?: Row): string 
   const picker = rows.map((r) => `<a class="filter-btn${r === row ? " active" : ""}" href="?season=${num(r, "season")}">${seasonLabel(num(r, "season"))}</a>`).join("");
   const head = `<div class="player-head" style="--team:var(--accent)">
       ${row.headshot ? `<img src="${escapeHtml(String(row.headshot))}" alt="" width="96" height="96">` : ""}
-      <div><h1>${escapeHtml(String(row.name))}</h1><p class="subtitle">${escapeHtml(facts.join(" · "))}</p>
-        <a class="filter-btn" href="/compare?type=${isGoalie ? "goalies" : "skaters"}&amp;season=${num(row, "season")}&amp;id=${num(row, "id")}">Compare</a></div></div>
-    <nav class="season-picker" aria-label="Season">${picker}</nav>
+      <div><h1>${escapeHtml(String(row.name))}</h1><p class="subtitle">${escapeHtml(facts.join(" · "))}</p></div></div>
+    <nav class="season-picker" aria-label="Season">${picker}<a class="filter-btn compare-link" href="/compare?type=${isGoalie ? "goalies" : "skaters"}&amp;season=${num(row, "season")}&amp;id=${num(row, "id")}">Compare</a></nav>
     <div class="big-stats">${big("3-season weighted WAR/84", war(num(rows[0], "war3")))}${big("WAR this season shown", war(num(row, "war")))}${big("WAR/84", num(row, "gp") ? war((PACE * num(row, "war")) / num(row, "gp")) : "–")}${big("Games", String(num(row, "gp")))}</div>`;
 
   let main: string;
