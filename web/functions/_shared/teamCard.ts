@@ -44,7 +44,8 @@ const STAGES = ["Miss playoffs", "Out in round 1", "Out in round 2", "Out in con
 
 export type Opponents = Record<string, [string, number][]>; // round number -> [team, share of all simulations]
 
-const percent = (v: number) => (v > 0 && v < 0.5 ? "&lt;1%" : `${Math.round(v)}%`);
+// A simulated share (0-100). Never 100%: a team can win every simulation without having clinched.
+export const percent = (v: number) => (v > 0 && v < 0.5 ? "&lt;1%" : v >= 99.5 ? "&gt;99%" : `${Math.round(v)}%`);
 
 // A golf flag: the season ends early.
 const MISSED = `<svg viewBox="0 0 24 24" width="28" height="28" role="img" aria-label="Miss playoffs" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19V3l10 4-10 4"/><ellipse cx="8" cy="19.5" rx="6" ry="2"/><circle cx="18" cy="18" r="1.6"/></svg>`;
@@ -86,9 +87,8 @@ function summary(abbrev: string, selected: number, season: Row, nav: string, odd
   const division = Object.values(CONFERENCES).flatMap(Object.entries).find(([, teams]) => (teams as string[]).includes(abbrev))?.[0];
   const rank = num(season, "r_ptspct"), place = num(season, "d_ptspct");
   const logo = (theme: string) => `<img class="sc-logo sc-logo-${theme}" src="https://assets.nhle.com/logos/nhl/svg/${abbrev}_${theme}.svg" data-share="/img/logo/${abbrev}_${theme}.svg" alt="" width="72" height="48">`;
-  const chance = Math.round(num(odds, "p_playoffs") * 100);
   const hero = [["Points %", rank ? num(season, "c_ptspct").toFixed(1) : "–"],
-    ...(odds ? [["Projected points", num(odds, "exp_points").toFixed(0)], ["Playoff odds", `${chance}%`]] : []),
+    ...(odds ? [["Projected points", num(odds, "exp_points").toFixed(0)], ["Playoff odds", percent(num(odds, "p_playoffs") * 100)]] : []),
     ["Team WAR", num(season, "war").toFixed(1)]];
   const tiles = SUMMARY.map(([key, label]) => {
     const r = num(season, `r_${key}`);
