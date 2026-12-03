@@ -1,7 +1,7 @@
 import { page } from "../_shared/layout.ts";
 import type { Row } from "../_shared/stats.ts";
 import { teamCard } from "../_shared/teamCard.ts";
-import { teamColor } from "../_shared/teamColors.ts";
+import { TEAM_NAMES, teamColor } from "../_shared/teamColors.ts";
 
 export const onRequestGet: PagesFunction<{ DB: D1Database }> = async ({ request, env, params }) => {
   const missing = () => new Response(page(request, "Team", "teams", `<p class="empty-note">Team not found.</p>`).body,
@@ -24,6 +24,6 @@ export const onRequestGet: PagesFunction<{ DB: D1Database }> = async ({ request,
   // ponytail: reads the season's ~900 war_rows to filter by team; an index if the read quota ever gets close
   const players = (await env.DB.prepare(`SELECT id, name, position, gp, json_extract(data, '$.all.war') AS war
       FROM war_rows WHERE season = ? AND "window" = 'season' AND team = ?`).bind(selected, abbrev).all<Row>()).results;
-  return page(request, `${abbrev} team card`, "teams",
+  return page(request, `${TEAM_NAMES[abbrev] ?? abbrev} team card`, "teams",
     `<div class="team-card" style="--team:${teamColor(abbrev)}">${teamCard(abbrev, selected, seasons, find("season")!, find("l10"), players)}</div>`);
 };

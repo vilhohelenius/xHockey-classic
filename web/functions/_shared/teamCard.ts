@@ -1,6 +1,7 @@
 // The body of a team's card. Pure, so it can be tested with node; values and ranks come ready from the pipeline.
 import { escapeHtml } from "./layout.ts";
 import type { Row } from "./stats.ts";
+import { TEAM_NAMES } from "./teamColors.ts";
 import { seasonLabel } from "./table.ts";
 
 const num = (row: Row | undefined, key: string) => Number(row?.[key] ?? 0);
@@ -45,7 +46,7 @@ export function teamCard(abbrev: string, selected: number, seasons: number[], se
     : `<p class="empty-note">No WAR values for this season.</p>`;
 
   return `<div class="player-head"><img src="https://assets.nhle.com/logos/nhl/svg/${abbrev}_light.svg" alt="" width="96" height="96">
-      <div><h1>${abbrev}</h1><p class="subtitle">Team card · ${seasonLabel(selected)}</p></div></div>
+      <div><h1>${TEAM_NAMES[abbrev] ?? abbrev}</h1><p class="subtitle">Team card · ${seasonLabel(selected)}</p></div></div>
     <nav class="season-picker" aria-label="Season">${picker}</nav>
     <div class="big-stats">${big("Games", String(num(season, "gp")))}${big("Points", String(num(season, "pts")))}${big("NHL rank", num(season, "r_ptspct") ? String(num(season, "r_ptspct")) : "–")}${big("Team WAR", num(season, "war").toFixed(1))}</div>
     ${stats}
