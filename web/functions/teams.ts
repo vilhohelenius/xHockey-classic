@@ -11,6 +11,6 @@ export const onRequestGet = tablePage({
   team: (row) => String(row.abbrev),
   nameCell: (row) => {
     const abbrev = escapeHtml(String(row.abbrev));
-    return `<span class="team-cell">${logo(abbrev, 26)}${abbrev}</span>`;
+    return `<span class="team-cell">${logo(abbrev, 26)}<a href="/team/${abbrev}">${abbrev}</a></span>`;
   },
 });
