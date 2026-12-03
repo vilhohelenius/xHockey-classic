@@ -553,6 +553,11 @@ def season_tables(year, paths, previous=None):
     history[-1]["wins"] = {r.id: (r.war, r.gp) for r in wins.itertuples()}
     wins = cards.player(wins, skaters[skaters.window == "season"], [h["wins"] for h in reversed(before)],
                         birth_dates(year), year)
+    five = skaters[(skaters.window == "season") & (skaters.strength == "5on5")].set_index("id")
+    deployed = cards.usage(stints, (five.toi / games.reindex(five.index)).to_dict())
+    for column in cards.USAGE:
+        wins[column] = wins.id.map(deployed[column]).where(wins.position != "G")
+    cards.goalie(wins, goalies[goalies.window == "season"], goalie_games)
     ratings.attrs["war"] = history  # carried to the next season with the ratings
     coefficients["lambda_ev"], coefficients["lambda_pp"] = (ratings.attrs["lambdas"][m][1] for m in rapm.MODELS)
     teams = cards.team(teams, goalie_games, infos, WINDOWS)
@@ -619,6 +624,8 @@ def main(years):
     # the season in progress is held against the previous one, earlier seasons against themselves
     for i, tables in enumerate(results):
         cards.percentiles(tables[5], results[i - 1 if i and i == len(results) - 1 else i][5])
+    for i, tables in enumerate(results):
+        cards.three_year([r[5] for r in results[i::-1]])
     for group, model in boxwar.add(results).items():
         print(f"box WAR {group}: n={model['n']} alpha={model['alpha']} held out R2 {model['r2_war']:.2f} "
               f"(per 60 {model['r2_rate']:.2f}) MAE {model['mae_war']:.2f} wins")

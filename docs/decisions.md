@@ -302,3 +302,34 @@ Column keys (`war82`, `box_war82`) are unchanged to keep old links working.
 `/compare` (up to five skaters, goalies or teams) shows small cards and then one row per pick for each
 measure, because five full cards do not fit a phone. Bar length follows the percentile or league rank, else the
 value (longer is better, also for goals against); the star marks the best. Everything comes from existing rows.
+
+## Skater summary card (2026-12-03)
+
+- Default is the 3-season weighted view (weights 3, 2, 1 times games; per 60 values and usage times 5on5
+  time). Percentiles are computed in the update run against the same comparison group as the single season.
+- Competition and Teammates: average 5on5 ice time per game of opponents and linemates, weighted by shared
+  time. Based on ice time, not on WAR or RAPM, so a rating never feeds its own context. Neutral colour:
+  they describe deployment, not skill.
+- The share image is drawn on a canvas from the page's own DOM and styles, so it follows the theme and no
+  server renderer or dependency is needed. NHL assets send no CORS header, hence the `/img` proxy,
+  restricted to headshot and logo paths.
+
+## Goalie summary card (2026-12-03)
+
+- Compared with goalies with 1500+ minutes in net; ranked rates: WAR/60, saved above expected per 60 (even
+  strength, penalty kill) and per shot by danger, rebounds below expected per unblocked shot.
+- A start is any appearance of 30+ minutes. Quality: saved above expected > 0; excellent: >= 1.5; bad:
+  <= -1.5; consistency: spread of per start saved above expected per 60. The 1.5 limits are provisional.
+
+## Team summary card (2026-12-03)
+
+- Replaces the page header; tiles coloured by league rank. The WAR top 5 became a table of every player by part.
+- The record is shown as points and games: the data holds no overtime loss split for the header.
+
+## Playoff forecast (2026-12-03)
+
+- Taken from the owner's Morning Hockey season simulation (`season_sim`), not computed here. `pipeline/odds.py`
+  reads that D1 database with the sync's token and stores one row per team. A failure keeps the old forecast.
+- The pie and the likely opponents are a page section, not part of the card or its share image.
+- Opponents come from `season_sim_opponents`. Only the first round is shown: the five likeliest, as a share of
+  all simulations, next to the share missing the playoffs. A half written source is ignored.

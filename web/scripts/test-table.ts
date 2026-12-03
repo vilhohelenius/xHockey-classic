@@ -93,12 +93,16 @@ test("WAR columns show only for rated rows at all strengths", () => {
 test("player card: skater, goalie and missing values", () => {
   const skater = { season: 20262027, name: "A <b>", team: "AAA", position: "C", gp: 10, war: 1, toi_pp: 0, toi_pk: 900, role_rank: 2, cmp_n: 300, pct_war: 90, war3: 4 };
   const html = playerCard([skater], 20262027);
-  assert.ok(html.includes("A &#60;b&#62;") && html.includes("1st line") && html.includes("age –") && html.includes(">NA<"));
+  assert.ok(html.includes("A &#60;b&#62;") && html.includes("1st line") && html.includes("Age –") && html.includes(">NA<"));
   assert.ok(!html.includes("<b>A") && !html.includes("NaN") && !html.includes("undefined"));
+  const three = playerCard([{ ...skater, pct3_war: 77, pct_war: 90 }], 0);
+  assert.ok(three.includes("3-season weighted") && three.includes("77%") && three.includes('href="/glossary#card"'));
   const thin = playerCard([{ season: 20262027, name: "B", team: "AAA", position: "D", gp: 1 }], 1);
   assert.ok(thin.includes("Too few players") && !thin.includes("NaN") && !thin.includes("undefined"));
   const goalie = playerCard([{ season: 20262027, name: "G", team: "AAA", position: "G", gp: 5 }], 20262027, { gp: 5, sog: 100, goals: 8, toi: 3600 });
-  assert.ok(goalie.includes("92.0") && goalie.includes("By danger") && !goalie.includes("NaN"));
+  assert.ok(goalie.includes("92.0") && goalie.includes("By danger") && goalie.includes("Start by start") && goalie.includes("<tfoot>") && !goalie.includes("NaN"));
+  const ranked = playerCard([{ season: 20262027, name: "G", team: "AAA", position: "G", gp: 5, cmp_n: 50, pct_war: 80 }], 20262027, { gp: 5 });
+  assert.ok(ranked.includes("80%") && !ranked.includes("undefined") && !ranked.includes("NaN"));
 });
 
 test("team card: ranks, missing values and player links", () => {
@@ -106,6 +110,13 @@ test("team card: ranks, missing values and player links", () => {
   const html = teamCard("AAA", 20262027, [20262027], season, undefined, [{ id: 7, name: "<x>", position: "C", gp: 3, war: 1 }]);
   assert.ok(html.includes('href="/player/7?season=20262027"') && html.includes("&#60;x&#62;") && html.includes("rank-high"));
   assert.ok(html.includes("<td>–</td>") && !html.includes("NaN") && !html.includes("undefined"));
+  assert.ok(html.includes("Team profile") && html.includes("3rd in NHL"));
+  assert.ok(html.includes("<b>60.0</b>") && html.includes("<tfoot>") && !html.includes("Season forecast"));
+  const odds = { as_of: "2026-12-03", exp_points: 101.4, p_playoffs: 0.9, p_round2: 0.6, p_conf_final: 0.3, p_final: 0.15, p_cup: 0.001 };
+  const ahead = teamCard("AAA", 20262027, [20262027], season, undefined, [], odds);
+  const against = teamCard("AAA", 20262027, [20262027], season, undefined, [], odds, { 1: [["EDM", 0.3]] });
+  assert.ok(against.includes('href="/team/EDM"') && against.indexOf("Season forecast") > against.indexOf("</article>"));
+  assert.ok(ahead.includes("<b>101</b>") && ahead.includes("<b>90%</b>") && ahead.includes("<b>10%</b>") && ahead.includes("&lt;1%"));
 });
 
 test("box WAR: every window, all strengths only", () => {
