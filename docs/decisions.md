@@ -326,6 +326,10 @@ value (longer is better, also for goals against); the star marks the best. Every
 - Replaces the page header; tiles coloured by league rank. The WAR top 5 became a table of every player by part.
 - The record is shown as points and games: the data holds no overtime loss split for the header.
 
+## Clinched playoff spots (2026-12-03)
+- A simulated share never reads 100%. The playoff odds do once the NHL standings mark the spot clinched
+  (`clinchIndicator` x, y, z or p), read by the daily update.
+
 ## Playoff odds tab (2026-12-03)
 - `/teams?tab=odds` shows the stored forecast for all 32 teams: wild card tables by conference (ordered by
   projected points) and bars round by round. The simulation stays in Morning Hockey.

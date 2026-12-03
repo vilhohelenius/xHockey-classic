@@ -3,7 +3,7 @@ import { compareView, resolve } from "../functions/_shared/compare.ts";
 import { lineNames } from "../functions/_shared/tablePage.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { percent, teamCard } from "../functions/_shared/teamCard.ts";
+import { percent, playoffShare, teamCard } from "../functions/_shared/teamCard.ts";
 import { playerCard } from "../functions/_shared/playerCard.ts";
 import { GOALIE_TABS, SKATER_TABS, TEAM_TABS } from "../functions/_shared/stats.ts";
 import { formatValue, GOALIES, href, matches, LINES, SKATERS, parseState, shortName, sortRows } from "../functions/_shared/table.ts";
@@ -165,4 +165,9 @@ test("wild card order: three per division, two wild cards, the rest", () => {
 
 test("a simulated share never reads as certain", () => {
   assert.deepEqual([100, 99.6, 99.4, 0.2].map(percent), ["&gt;99%", "&gt;99%", "99%", "&lt;1%"]);
+});
+
+test("only a clinched spot reads 100%", () => {
+  assert.equal(playoffShare({ p_playoffs: 1 }), "&gt;99%");
+  assert.equal(playoffShare({ p_playoffs: 1, clinched: 1 }), "100%");
 });

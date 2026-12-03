@@ -39,6 +39,10 @@ const SUMMARY: [string, string][] = [
 const FORMATS = new Map(GROUPS.flatMap(([, metrics]) => metrics.map(([key, , format]) => [key, format])));
 const ordinal = (n: number) => `${n}${[, "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
 
+/** The playoff share of a stored forecast: certain only when the NHL standings say the spot is clinched. */
+export const playoffShare = (odds: Record<string, unknown> | undefined) =>
+  odds?.clinched ? "100%" : percent(Number(odds?.p_playoffs ?? 0) * 100);
+
 // where the season ends, worst first; each is the chance of reaching a stage minus that of going further
 const STAGES = ["Miss playoffs", "Out in round 1", "Out in round 2", "Out in conference final", "Lose Cup final", "Win the Cup"];
 
@@ -74,8 +78,8 @@ function forecast(abbrev: string, odds: Row, opponents: Opponents): string {
     return `<circle class="sc-s${i}" cx="21" cy="21" r="15.915" stroke-dasharray="${share.toFixed(2)} ${(100 - share).toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"/>`;
   });
   return section("Season forecast", `<div class="forecast"><div class="sc-forecast">
-    <svg viewBox="0 0 42 42" role="img" aria-label="Playoff odds ${percent(num(odds, "p_playoffs") * 100)}">${slices.join("")}
-      <text x="21" y="21.5">${percent(num(odds, "p_playoffs") * 100)}</text><text class="sc-sub" x="21" y="26">playoffs</text></svg>
+    <svg viewBox="0 0 42 42" role="img" aria-label="Playoff odds ${playoffShare(odds)}">${slices.join("")}
+      <text x="21" y="21.5">${playoffShare(odds)}</text><text class="sc-sub" x="21" y="26">playoffs</text></svg>
     <ul>${STAGES.map((label, i) => `<li class="sc-s${i}"><span>${label}</span><b>${percent(shares[i])}</b></li>`).join("")}</ul>
   </div>
   ${matchups(abbrev, odds, opponents)}</div>
@@ -88,7 +92,7 @@ function summary(abbrev: string, selected: number, season: Row, nav: string, odd
   const rank = num(season, "r_ptspct"), place = num(season, "d_ptspct");
   const logo = (theme: string) => `<img class="sc-logo sc-logo-${theme}" src="https://assets.nhle.com/logos/nhl/svg/${abbrev}_${theme}.svg" data-share="/img/logo/${abbrev}_${theme}.svg" alt="" width="72" height="48">`;
   const hero = [["Points %", rank ? num(season, "c_ptspct").toFixed(1) : "–"],
-    ...(odds ? [["Projected points", num(odds, "exp_points").toFixed(0)], ["Playoff odds", percent(num(odds, "p_playoffs") * 100)]] : []),
+    ...(odds ? [["Projected points", num(odds, "exp_points").toFixed(0)], ["Playoff odds", playoffShare(odds)]] : []),
     ["Team WAR", num(season, "war").toFixed(1)]];
   const tiles = SUMMARY.map(([key, label]) => {
     const r = num(season, `r_${key}`);
