@@ -131,6 +131,22 @@ def verified_shifts(game_id):
     return None
 
 
+def birth_dates(year):
+    """{player id: birth date} of everyone who played the season. The endpoint gives 100 rows a request."""
+    dates = {}
+    for kind in ("skater", "goalie"):
+        start, total, seen = 0, 1, set()
+        while start < total:
+            reply = get(f"{STATS}/{kind}/bios?limit=100&start={start}&sort=playerId&cayenneExp=seasonId={year}{year + 1}%20and%20gameTypeId=2")
+            dates |= {str(r["playerId"]): r["birthDate"] for r in reply["data"] if r.get("birthDate")}
+            seen |= {r["playerId"] for r in reply["data"]}
+            start, total = start + 100, reply["total"]
+            time.sleep(0.2)
+        if len(seen) < total:  # unsorted pages overlap and skip players
+            raise SystemExit(f"{kind} bios of {year} were cut short")
+    return dict(sorted(dates.items()))
+
+
 def main(years):
     PBP.mkdir(parents=True, exist_ok=True)
     SHIFTS.mkdir(parents=True, exist_ok=True)
@@ -152,6 +168,10 @@ def main(years):
                 sources[chart["source"]] += 1
             else:
                 failed.append(path.stem)
+        # Kept beside the shift charts so the CI cache carries it. Only the latest season can gain players.
+        bios = SHIFTS / f"bios-{year}.json"
+        if year == max(years) or not bios.exists():
+            save(bios, birth_dates(year))
         print(year, "new shift charts", dict(sources), "failed the boxscore check", len(failed), *failed, flush=True)
 
 

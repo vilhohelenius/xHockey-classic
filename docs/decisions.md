@@ -225,3 +225,21 @@ All Python tests, `npm run typecheck` and `npm test` (10) pass; the new upsert t
 `tests/test_d1.py`, which loops over all tables. Rendered locally: Players WAR at 1280 px light, Teams WAR
 at 375 px dark, Overview at 1280 px dark, Methodology at 375 px light. Not every page was checked in every
 width and theme.
+
+## Phase 4: player cards (2026-12-03)
+
+| Decision | Alternatives | Why |
+|---|---|---|
+| Card values live in `war_rows` (age, `war3`, `cmp_n`, `pct_*`, `toi_5v5`, `g60`, `a160`, `role_rank`) | a separate card table | same key and rows; no extra rows written, one lookup per season |
+| Percentile = share of the comparison group the player beats; group = forwards or defensemen with over 200 min at 5on5 **in the same season** | latest season's group for every season | a past season is compared with its own peers and never changes later. Everyone gets a percentile; under the limit the card warns |
+| Percentiles are of season WAR and parts (totals, not rates) | per 60 or per game | matches the values shown beside them; a player who played little sits near the middle |
+| Weighted WAR/82 = (3·WAR₀ + 2·WAR₁ + 1·WAR₂) / (3·GP₀ + 2·GP₁ + 1·GP₂) · 82 | average of per 82 rates | short seasons weigh by what was played. Not a projection |
+| Age on 1 October of the season; birth dates from `stats/rest/en/{skater,goalie}/bios` | one `player/{id}/landing` request per player | about 25 requests a season instead of about a thousand |
+| Role = even strength ice time rank in the team's position group: F 1-3 1st line ... 10-12 4th, D 1-2 1st pair ... 5-6 3rd; others "depth" | actual line combinations | ranks already exist from WAR. A player's rank is for the team they last played for |
+| Goalie card: raw shot stopping, danger and rebound values from `goalie_rows`, no percentiles | goalie percentiles | the spec asks for values; goalie samples are small |
+
+Validation: unit test for peer group, range, monotonicity (`tests/test_cards.py`); card render test in
+`npm test`; cards viewed for a forward, a defenseman, a goalie and a one game player (1280 and 375 px,
+light and dark; not every combination for every player). Peer groups this season: 346 forwards, 197
+defensemen. No missing ages in the current season after the paging fix. No added D1 rows; the rows
+written daily are the same current-season `war_rows` as before.

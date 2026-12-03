@@ -29,6 +29,10 @@ WAR (`pipeline/war.py`) turns those ratings, penalties, finishing and goaltendin
 replacement (`war_rows`; the season's coefficients are in `war_season`). The site shows them on the WAR tabs
 of Players, Goalies and Teams, in Overview cards and explains them at `/methodology`. See `docs/decisions.md`.
 
+Each player has a card at `/player/<id>`, linked from the Players and Goalies tables. `pipeline/cards.py`
+computes its percentiles, age and weighted WAR into `war_rows`; birth dates are fetched by `download.py`
+into `data/shifts/bios-<year>.json`.
+
 The models in `xg/` are copied unchanged from xGoalBoost (see `xg/SOURCE.md`).
 
 ## Validation
@@ -48,6 +52,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python pipeline/aggregate.py 2024 2025 2026   # -> data/d1.sql
 .venv/bin/python tests/test_aggregate.py
 .venv/bin/python tests/test_rapm.py
+.venv/bin/python tests/test_cards.py
 .venv/bin/python tests/test_war.py     # needs data/season from aggregate.py
 .venv/bin/python tests/test_highlights.py
 .venv/bin/python tests/test_d1.py
