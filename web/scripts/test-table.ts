@@ -75,6 +75,17 @@ test("short names", () => {
   assert.deepEqual(["Connor McDavid", "J.T. Miller", "James van Riemsdyk"].map(shortName), ["C. McDavid", "J.T. Miller", "J. van Riemsdyk"]);
 });
 
+test("WAR columns show only for rated rows at all strengths", () => {
+  const col = (key: string) => SKATER_TABS.war.columns("for").find((c) => c.key === key)!;
+  const row = { strength: "all", rated: 1, gp: 41, war: 2 };
+  assert.deepEqual([col("war").value(row, "game"), col("war82").value(row, "total"), col("ev_off").value(row, "total")], [2, 4, 0]);
+  assert.equal(col("war").value({ ...row, strength: "5on5" }, "total"), null);
+  assert.equal(col("war").value({ strength: "all", gp: 41 }, "total"), null);
+  const state = parseState(new URLSearchParams("tab=war"), seasons); // Teams default to 5on5 elsewhere
+  assert.deepEqual([state.strength, state.sort, href(state, {}, seasons)], ["all", "war", "?tab=war"]);
+  assert.deepEqual(parseState(new URLSearchParams(href(state, { strength: "5on5" }, seasons)), seasons).strength, "5on5");
+});
+
 test("lines are 5on5 season only and default to forward lines", () => {
   const state = parseState(new URLSearchParams("strength=pp&window=l10"), [20262027], LINES);
   assert.deepEqual([state.strength, state.window, state.pos], ["5on5", "season", "F"]);

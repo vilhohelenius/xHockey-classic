@@ -15,8 +15,8 @@ def share(df, name):
     return 100 * df[f"{name}_for"] / (df[f"{name}_for"] + df[f"{name}_against"])
 
 
-def highlights(teams, goalies, skaters, through):
-    """teams, goalies, skaters: one season of the aggregate tables (id column still called "id")."""
+def highlights(teams, goalies, skaters, through, war=None):
+    """teams, goalies, skaters, war: one season of the aggregate tables (id column still called "id")."""
     rows = []
 
     def card(title, description, link, source, values, text, detail, largest=True):
@@ -78,6 +78,19 @@ def highlights(teams, goalies, skaters, through):
     best_score("season", "Best Game Score")
     if every.gp.max() > 10:
         best_score("l10", "Best Game Score, last 10")
+
+    if war is not None:
+        section = "Wins above replacement"
+        players = war.set_index("id")
+        players = players[players.position != "G"]
+        parts = lambda _, r: f"{r.gp:.0f} GP, offence {r.ev_off + r.pp_off:+.1f}, defence {r.ev_def + r.pk_def:+.1f}"
+        card("Most WAR", "Wins above replacement, skaters.", "/players?tab=war", players, players.war, "{:.1f}", parts)
+        card("Best even strength defence", "Wins from even strength defence, skaters.", "/players?tab=war&sort=ev_def",
+             players, players.ev_def, "{:.1f}", parts)
+        regulars = players[players.toi_ev >= players.toi_ev.max() / 4]
+        card("Best RAPM", "Even strength offence plus defence, expected goals per 60. A quarter of the top ice time at least.",
+             "/players?tab=war&sort=rapm_off", regulars, regulars.rapm_off + regulars.rapm_def, "{:+.2f}",
+             lambda _, r: f"offence {r.rapm_off:+.2f}, defence {r.rapm_def:+.2f}")
 
     section = "Goalies this season"
     gsax = goalie.xga - goalie.gsax_goals

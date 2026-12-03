@@ -538,6 +538,10 @@ def season_tables(year, paths, previous=None):
                                              previous.attrs["war"] if previous is not None else None)
     ratings.attrs["war"] = history  # carried to the next season with the ratings
     coefficients["lambda_ev"], coefficients["lambda_pp"] = (ratings.attrs["lambdas"][m][1] for m in rapm.MODELS)
+    totals = war.team_war(wins)
+    whole = (teams.window == "season") & (teams.strength == "all")
+    for column in totals:
+        teams.loc[whole, column] = teams.loc[whole, "abbrev"].map(totals[column])
     for df in (teams, goalies, skaters, lines, ratings, wins, coefficients):
         df.insert(0, "season", year * 10000 + year + 1)
     teams.attrs["through"] = max(dates.values())
@@ -593,7 +597,7 @@ def main(years):
     # only the season still being played gains games; keep the CI cache small
     for year in years[:-1]:
         (ROOT / "data" / "season" / f"games-{year}.pkl").unlink(missing_ok=True)
-    cards = highlights(*results[-1][:3], results[-1][0].attrs["through"])
+    cards = highlights(*results[-1][:3], results[-1][0].attrs["through"], results[-1][5])
     frames = {name: pd.concat(parts, ignore_index=True) for name, parts in zip(d1.TABLES, zip(*results))}
     (ROOT / "data" / "d1.sql").write_text(d1.script(frames, cards))
     for name, df in frames.items():
