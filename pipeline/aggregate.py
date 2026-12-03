@@ -123,6 +123,7 @@ def rosters(d, shifts):
 
 
 LINE_MIN_TOI = 50 * 60  # seconds at 5on5 in a season
+LINE_GAME_TOI = 15  # a unit played in a game; less is mostly overlap during line changes
 UNITS = {"F": ("CLR", 3), "D": ("D", 2)}  # forward lines and defense pairs
 
 
@@ -152,7 +153,7 @@ def onice_rows(d, shots, shifts, units=None):
         stats = units.setdefault(key, defaultdict(float))
         stats[name] += value
         if name == "toi":
-            stats[f"game {d['id']}"] = 1
+            stats[f"game {d['id']}"] += value
 
     toi, on, total = defaultdict(int), defaultdict(float), defaultdict(float)
     zones = []
@@ -374,7 +375,7 @@ def line_table(units, names, abbrev):
         key = hashlib.sha1(f"{team} {ids}".encode()).hexdigest()[:12]  # a stable id for the upsert
         rows.append({"id": int(key, 16), "window": "season", "strength": "5on5", "team": abbrev[team], "position": kind,
                      "name": " – ".join(sorted(names[i] for i in ids)),
-                     "gp": sum(k.startswith("game ") for k in stats),
+                     "gp": sum(k.startswith("game ") and v >= LINE_GAME_TOI for k, v in stats.items()),
                      **{k: v for k, v in stats.items() if not k.startswith("game ")}})
     return pd.DataFrame(rows)
 

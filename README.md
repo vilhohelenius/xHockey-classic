@@ -23,6 +23,13 @@ within 5 seconds: first the API's chart, else NHL's HTML report.
 
 The models in `xg/` are copied unchanged from xGoalBoost (see `xg/SOURCE.md`).
 
+## Validation
+
+Totals were spot-checked against [MoneyPuck](https://moneypuck.com)'s 2025-26
+season files: games, goals, shots and ice time agree almost exactly, and
+expected goals are close but not identical (different models). No MoneyPuck data
+is shown on the site or stored in this repository.
+
 ## Run locally
 
 Needs Python 3.13 and Node 24. The first download takes about an hour.

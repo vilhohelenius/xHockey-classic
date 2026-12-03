@@ -70,8 +70,9 @@ def test_game_score_and_lines():
     shifts = [[i, 1, 1, 0, 3000] for i in (1, 2, 3, 4, 5, 30)] + [[i, 2, 1, 0, 3000] for i in (6, 7, 8, 9, 10, 31)]
     units = {}
     a.onice_rows(d, pd.DataFrame(), shifts, units)
+    a.onice_rows(d | {"id": 8}, pd.DataFrame(), [s[:4] + [10] for s in shifts], units)  # 10 s is not a game played
     lines = a.line_table(units, {i: f"P{i}" for i in range(1, 11)}, {1: "AAA", 2: "BBB"})
-    assert sorted(zip(lines.position, lines.toi, lines.gp)) == [("D", 3000, 1), ("F", 3000, 1)]
+    assert sorted(zip(lines.position, lines.toi, lines.gp)) == [("D", 3010, 1), ("F", 3010, 1)]
 
 
 def test_golden_xg():
