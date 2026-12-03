@@ -90,3 +90,8 @@ The Teams page has a Playoff odds tab (`/teams?tab=odds`) with the same forecast
 
 The team card's projected points and playoff odds are read at the daily update from the owner's Morning Hockey
 database (`pipeline/odds.py`). Without that database the card is shown without them.
+
+## Daily update
+
+`cron-trigger/` is a Cloudflare Worker that starts the data update every day at 9:03 Helsinki time
+(details in `docs/decisions.md`). It can also be started by hand from the Actions tab.

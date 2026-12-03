@@ -1,0 +1,13 @@
+name = "xhockey-cron-trigger"
+main = "index.js"
+compatibility_date = "2026-10-02"
+workers_dev = false
+
+[triggers]
+# UTC. Both 9:03 Helsinki candidates (summer and winter time); index.js picks the right one.
+crons = ["3 6,7 * * *"]
+
+[observability]
+enabled = true
+
+# Secret GITHUB_TOKEN: a fine-grained token for this repo only, permission Actions read and write.

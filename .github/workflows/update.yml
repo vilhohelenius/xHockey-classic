@@ -2,10 +2,7 @@
 name: Update data
 
 on:
-  schedule:
-    - cron: "3 9 * * *" # after the last North American games; GitHub may start it late
-      timezone: "Europe/Helsinki"
-  workflow_dispatch:
+  workflow_dispatch: # daily at 9:03 Helsinki by cron-trigger/ (a Cloudflare Worker)
 
 permissions:
   contents: read
@@ -58,7 +55,7 @@ jobs:
           key: season-${{ github.run_id }}
           restore-keys: season-
       - run: python pipeline/aggregate.py $SEASONS
-      - run: python tests/test_aggregate.py && python tests/test_rapm.py && python tests/test_war.py && python tests/test_cards.py && python tests/test_boxwar.py && python tests/test_highlights.py && python tests/test_d1.py && python tests/test_download.py && python tests/test_odds.py
+      - run: python tests/test_aggregate.py && python tests/test_rapm.py && python tests/test_war.py && python tests/test_cards.py && python tests/test_boxwar.py && python tests/test_highlights.py && python tests/test_d1.py && python tests/test_download.py && python tests/test_odds.py && node cron-trigger/test.mjs
       # Optional: without it the site keeps the previous forecast.
       - name: Playoff odds from Morning Hockey
         continue-on-error: true
