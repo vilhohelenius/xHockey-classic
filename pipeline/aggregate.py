@@ -465,6 +465,31 @@ def season_tables(year, paths):
     return teams, goalies, skaters, lines
 
 
+def fingerprint(paths):
+    """Changes when a season's result can change: the calculating code, the models or its game files."""
+    h = hashlib.sha1()
+    code = [ROOT / "requirements.txt", ROOT / "pipeline" / "aggregate.py", ROOT / "pipeline" / "onice.py"]
+    for file in code + sorted(f for f in (ROOT / "xg").iterdir() if f.is_file()):
+        h.update(file.read_bytes())
+    for p in paths:
+        shifts = p.parent.parent / "shifts" / p.name
+        h.update(f"{p.name} {p.stat().st_size} {shifts.stat().st_size if shifts.exists() else 0};".encode())
+    return h.hexdigest()[:16]
+
+
+def cached_season(year, paths):
+    """season_tables, reused from data/season/ while nothing has changed (finished seasons)."""
+    file = ROOT / "data" / "season" / f"{year}-{fingerprint(paths)}.pkl"
+    if file.exists():
+        return pd.read_pickle(file)  # only ever our own output
+    tables = season_tables(year, paths)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    for old in file.parent.glob(f"{year}-*.pkl"):
+        old.unlink()
+    pd.to_pickle(tables, file)
+    return tables
+
+
 def main(years):
     results = []
     years = sorted(years)
@@ -473,7 +498,7 @@ def main(years):
         paths = sorted((ROOT / "data" / "pbp").glob(f"{year}02*.json"))
         if not paths:
             raise SystemExit(f"no games for {year}: run pipeline/download.py first")
-        results.append(season_tables(year, paths))
+        results.append(cached_season(year, paths))
         print(f"{year}: {len(paths)} games in {time.time() - start:.0f}s", flush=True)
     cards = highlights(*results[-1][:3], results[-1][0].attrs["through"])
     frames = {name: pd.concat(parts, ignore_index=True) for name, parts in zip(d1.TABLES, zip(*results))}

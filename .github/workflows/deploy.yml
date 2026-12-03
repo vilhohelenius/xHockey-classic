@@ -1,0 +1,37 @@
+# Publish the web app only; the data is updated by update.yml.
+name: Deploy site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - name: Deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          D1_ID: ${{ secrets.CF_D1_DATABASE_ID }}
+        run: |
+          sed -i "s/REPLACE_WITH_CF_D1_DATABASE_ID/$D1_ID/" wrangler.toml
+          npx wrangler pages project list | grep -qw xhockey || npx wrangler pages project create xhockey --production-branch main
+          npx wrangler pages deploy --branch main

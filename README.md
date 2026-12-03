@@ -15,8 +15,10 @@ Data comes from the NHL's public APIs and time-on-ice reports.
 
 Python in GitHub Actions computes aggregate tables into Cloudflare D1;
 Cloudflare Pages Functions render them. A daily GitHub Actions run
-(`.github/workflows/update.yml`) fetches new games, rebuilds the tables, writes
-the changed rows to D1 and deploys the site. Add each new season to its `SEASONS`.
+(`.github/workflows/update.yml`, 9:00 Finnish time) fetches new games, rebuilds
+the tables and writes the changed rows to D1. Add each new season to its
+`SEASONS`. The site is published separately with `deploy.yml`; if a change touches
+both data and pages, run the data update first.
 
 A game's shift chart is used only if every player's ice time matches the boxscore
 within 5 seconds: first the API's chart, else NHL's HTML report.
