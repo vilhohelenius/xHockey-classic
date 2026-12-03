@@ -621,3 +621,19 @@ main > .stat-card, .team-card > .stat-card { margin-bottom: 14px; }
 @media (max-width: 480px) { .po th, .po td { padding: 3px 3px; font-size: 0.85rem; } .po img { display: none !important; } }
 /* Many tabs on a narrow screen: the row scrolls, not the page. */
 .standings-tab-picker { overflow-x: auto; max-width: 100%; min-width: 0; }
+
+/* for and against charts */
+.ch { margin-top: 16px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.ch h2 { margin-top: 0; }
+.chart-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.chart-filters label { display: grid; gap: 2px; font-size: 0.72rem; color: var(--muted); min-width: 0; }
+.chart-filters select { max-width: 100%; }
+.js .chart-apply { display: none; }
+.ch[aria-busy] .ch-plot { opacity: 0.5; }
+.ch-plot { display: block; width: 100%; max-width: 640px; margin: 0 auto; }
+.ch-plot text { fill: var(--muted); font-size: 10px; }
+.ch-grid { stroke: var(--border); }
+.ch-mean { stroke: var(--muted); stroke-dasharray: 4 4; fill: none; }
+.ch-face { fill: #dfe3ea; stroke-width: 1.5; }
+.ch-point { cursor: pointer; }
+.ch-faded { opacity: 0.3; }
