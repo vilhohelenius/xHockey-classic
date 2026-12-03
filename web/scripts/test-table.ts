@@ -1,3 +1,4 @@
+import { wildCard } from "../functions/_shared/oddsPage.ts";
 import { compareView, resolve } from "../functions/_shared/compare.ts";
 import { lineNames } from "../functions/_shared/tablePage.ts";
 import assert from "node:assert/strict";
@@ -154,4 +155,10 @@ test("goals against: the better rank has the longer bar and the star", () => {
   assert.match(first, /width:100\.0%[\s\S]*★/);
   assert.match(second, /width:40\.6%/);
   assert.doesNotMatch(second, /★/);
+});
+
+test("wild card order: three per division, two wild cards, the rest", () => {
+  const points: Record<string, number> = { A: 9, B: 8, C: 7, D: 3, E: 6, F: 5, G: 4, H: 2 };
+  const groups = wildCard({ X: ["A", "B", "C", "D"], Y: ["E", "F", "G", "H"] }, (t) => points[t]);
+  assert.deepEqual(groups.map(([name, teams]) => [name, teams.join("")]), [["Y", "EFG"], ["X", "ABC"], ["Wild card", "DH"], ["", ""]]);
 });
