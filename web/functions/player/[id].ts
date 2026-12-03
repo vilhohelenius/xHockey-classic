@@ -17,11 +17,12 @@ export const onRequestGet: PagesFunction<{ DB: D1Database }> = async ({ request,
   if (!stored.length) return missing();
   const rows: Row[] = stored.map(({ stats, ...row }) => ({ ...row, ...JSON.parse(String(stats)) }));
   const asked = Number(new URL(request.url).searchParams.get("season"));
-  const row = rows.find((r) => r.season === asked) ?? rows[0];
+  const found = rows.find((r) => r.season === asked);
+  const row = found ?? rows[0];
   const goalie = row.position === "G"
     ? await env.DB.prepare(`SELECT gp, json_extract(data, '$.all') AS stats FROM goalie_rows WHERE season = ? AND "window" = 'season' AND id = ?`)
         .bind(row.season, Number(id)).first<Row>()
     : null;
   return page(request, "Player card", "players",
-    playerCard(rows, Number(row.season), goalie ? { gp: goalie.gp, ...JSON.parse(String(goalie.stats)) } : undefined));
+    playerCard(rows, found ? Number(row.season) : 0, goalie ? { gp: goalie.gp, ...JSON.parse(String(goalie.stats)) } : undefined));
 };

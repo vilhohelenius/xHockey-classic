@@ -58,7 +58,14 @@ jobs:
           key: season-${{ github.run_id }}
           restore-keys: season-
       - run: python pipeline/aggregate.py $SEASONS
-      - run: python tests/test_aggregate.py && python tests/test_rapm.py && python tests/test_war.py && python tests/test_cards.py && python tests/test_boxwar.py && python tests/test_highlights.py && python tests/test_d1.py && python tests/test_download.py
+      - run: python tests/test_aggregate.py && python tests/test_rapm.py && python tests/test_war.py && python tests/test_cards.py && python tests/test_boxwar.py && python tests/test_highlights.py && python tests/test_d1.py && python tests/test_download.py && python tests/test_odds.py
+      # Optional: without it the site keeps the previous forecast.
+      - name: Playoff odds from Morning Hockey
+        continue-on-error: true
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: python pipeline/odds.py
       - name: Sync D1
         working-directory: web
         env:
@@ -68,3 +75,4 @@ jobs:
         run: |
           sed -i "s/REPLACE_WITH_CF_D1_DATABASE_ID/$D1_ID/" wrangler.toml
           npm run db:remote
+          if [ -f ../data/odds.sql ]; then npx wrangler d1 execute xhockey --remote --yes --file ../data/odds.sql; fi

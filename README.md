@@ -36,6 +36,10 @@ into `data/shifts/bios-<year>.json`.
 Box WAR (`pipeline/boxwar.py`, experimental) estimates WAR from box score statistics for the season and the
 last 10 and 20 games; it is the "Box WAR" tab of Players and Goalies.
 
+A player's card opens on percentiles weighted over three seasons (`?season=` shows one), shows a
+skater's competition and teammate usage or a goalie's start by start record, and can be shared as a portrait image drawn in the browser.
+`/img/...` passes NHL headshots and logos through our own origin for that.
+
 Each team has a card at `/team/<abbrev>`, linked from the Teams table and the Overview cards. Its league and
 division ranks (season and last 10 games) are computed by `pipeline/cards.py` into `team_rows`.
 
@@ -81,3 +85,6 @@ On macOS xgboost needs `brew install libomp`.
 
 No keys or IDs are committed. Use GitHub Actions secrets (`CF_ACCOUNT_ID`,
 `CF_API_TOKEN`, `CF_D1_DATABASE_ID`) in CI and `.dev.vars` (gitignored) locally.
+
+The team card's projected points and playoff odds are read at the daily update from the owner's Morning Hockey
+database (`pipeline/odds.py`). Without that database the card is shown without them.
