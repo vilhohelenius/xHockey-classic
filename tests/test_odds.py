@@ -16,4 +16,9 @@ pairs = [{"abbrev": t, "round": 1, "opponent": teams[i ^ 1], "p": 1.0} for i, t 
 assert odds.opponents_script([row], pairs[:5]) == ""  # half written source: nothing is replaced
 db.executescript(odds.opponents_script([{**row, "abbrev": "T00"}], pairs))
 assert db.execute("SELECT data FROM playoff_opponents").fetchone()[0] == '{"1":[["T01",1.0]]}'
+standings = [{"teamAbbrev": {"default": a}, "seasonId": s, "clinchIndicator": c}
+             for a, s, c in [("AAA", 20262027, "x"), ("BBB", 20262027, "e"), ("CCC", 20252026, "p")]]
+assert odds.clinched(standings, 20262027) == {"AAA"}
+db.executescript(odds.script(odds.mark([row], {"AAA"})))
+assert db.execute("SELECT json_extract(data, '$.p_playoffs'), json_extract(data, '$.clinched') FROM playoff_odds").fetchone() == (1, 1)
 print("ok test_odds")

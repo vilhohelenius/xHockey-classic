@@ -2,7 +2,7 @@
 import { CONFERENCES } from "./divisions.ts";
 import { escapeHtml } from "./layout.ts";
 import type { Row } from "./stats.ts";
-import { percent } from "./teamCard.ts";
+import { percent, playoffShare } from "./teamCard.ts";
 import { teamColor, TEAM_NAMES } from "./teamColors.ts";
 
 const STEPS: [string, string][] = [["Make playoffs", "p_playoffs"], ["Win round 1", "p_round2"], ["Win round 2", "p_conf_final"], ["Win conference", "p_final"], ["Win the Cup", "p_cup"]];
@@ -22,10 +22,10 @@ export function wildCard(divisions: Record<string, string[]>, points: (team: str
 
 /** odds and standings: one row per team, keyed by abbreviation. */
 export function oddsView(odds: Map<string, Row>, standings: Map<string, Row>): string {
-  const chip = (p: number) => `<td><span class="po-chip" style="--a:${(8 + p * 52).toFixed(0)}%">${share(p)}</span></td>`;
+  const chip = (p: number, text = share(p)) => `<td><span class="po-chip" style="--a:${(8 + p * 52).toFixed(0)}%">${text}</span></td>`;
   const row = (team: string) => {
     const o = odds.get(team), s = standings.get(team);
-    return `<tr><th scope="row"><a href="/team/${team}" title="${TEAM_NAMES[team]}">${logo(team)}${team}</a></th><td>${num(s, "gp")}</td><td>${num(s, "pts")}</td><td>${o ? num(o, "exp_points").toFixed(0) : "–"}</td>${chip(num(o, "p_playoffs"))}${chip(num(o, "p_cup"))}</tr>`;
+    return `<tr><th scope="row"><a href="/team/${team}" title="${TEAM_NAMES[team]}">${logo(team)}${team}</a></th><td>${num(s, "gp")}</td><td>${num(s, "pts")}</td><td>${o ? num(o, "exp_points").toFixed(0) : "–"}</td>${chip(num(o, "p_playoffs"), playoffShare(o))}${chip(num(o, "p_cup"))}</tr>`;
   };
   const conferences = Object.entries(CONFERENCES).reverse(); // West first
   const tables = conferences.map(([name, divisions]) => `<section class="stat-card"><h2>${name}ern Conference</h2>
@@ -38,7 +38,7 @@ export function oddsView(odds: Map<string, Row>, standings: Map<string, Row>): s
     const longest = Math.max(...[...odds.values()].map((o) => num(o, key)), 0.01);
     return `<div class="po-panel po-p${i}">${conferences.map(([name, divisions]) => `<div class="matchups"><h3>${name}</h3><ul>${
       Object.values(divisions).flat().sort((a, b) => num(odds.get(b), key) - num(odds.get(a), key)).map((team) =>
-        `<li><a href="/team/${team}" title="${TEAM_NAMES[team]}">${logo(team)}<span class="sr-only">${TEAM_NAMES[team]}</span></a><span><i style="width:${((num(odds.get(team), key) / longest) * 100).toFixed(1)}%;background:${teamColor(team)}"></i><b>${share(num(odds.get(team), key))}</b></span></li>`).join("")
+        `<li><a href="/team/${team}" title="${TEAM_NAMES[team]}">${logo(team)}<span class="sr-only">${TEAM_NAMES[team]}</span></a><span><i style="width:${((num(odds.get(team), key) / longest) * 100).toFixed(1)}%;background:${teamColor(team)}"></i><b>${key === "p_playoffs" ? playoffShare(odds.get(team)) : share(num(odds.get(team), key))}</b></span></li>`).join("")
     }</ul></div>`).join("")}</div>`;
   });
 

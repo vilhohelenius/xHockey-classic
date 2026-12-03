@@ -11,6 +11,7 @@ from pathlib import Path
 from d1 import quote
 
 SOURCE = "morning_hockey_db"
+STANDINGS = "https://api-web.nhle.com/v1/standings/now"
 VALUES = ["exp_points", "p_playoffs", "p_round2", "p_conf_final", "p_final", "p_cup"]
 QUERY = (f"SELECT season, as_of, abbrev, {', '.join(VALUES)} FROM season_sim "
          "WHERE season = (SELECT MAX(season) FROM season_sim) "
@@ -26,6 +27,16 @@ def call(path, body=None):
         "User-Agent": "xhockey"})
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response)["result"]
+
+
+def clinched(standings, season):
+    """Teams with a playoff spot by the NHL's own marker: x playoffs, y division, z conference, p league."""
+    return {t["teamAbbrev"]["default"] for t in standings
+            if t["seasonId"] == season and t.get("clinchIndicator") in ("x", "y", "z", "p")}
+
+
+def mark(rows, spots):
+    return [{**r, "p_playoffs": 1, "clinched": 1} if r["abbrev"] in spots else r for r in rows]
 
 
 def opponents_script(rows, opponents):
@@ -53,7 +64,7 @@ def script(rows):
     """Upserts by team; the percentages are stored as JSON. 32 rows a day at most."""
     lines = ["CREATE TABLE IF NOT EXISTS playoff_odds (abbrev TEXT PRIMARY KEY, season INTEGER, as_of TEXT, data TEXT) WITHOUT ROWID;"]
     for r in rows:
-        data = json.dumps({k: r[k] for k in VALUES if r[k] is not None}, separators=(",", ":"))
+        data = json.dumps({k: r[k] for k in [*VALUES, "clinched"] if r.get(k) is not None}, separators=(",", ":"))
         lines.append(f"INSERT INTO playoff_odds VALUES ({quote(r['abbrev'])}, {quote(r['season'])}, {quote(r['as_of'])}, {quote(data)}) "
                      "ON CONFLICT (abbrev) DO UPDATE SET season = excluded.season, as_of = excluded.as_of, data = excluded.data "
                      "WHERE data IS NOT excluded.data OR as_of IS NOT excluded.as_of;")
@@ -65,6 +76,12 @@ if __name__ == "__main__":
     rows = call(f"/{database}/query", {"sql": QUERY})[0]["results"]
     if not rows:
         raise SystemExit("playoff odds: the source is empty, keeping the old forecast")
+    try:
+        request = urllib.request.Request(STANDINGS, headers={"User-Agent": "xhockey"})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            rows = mark(rows, clinched(json.load(response)["standings"], rows[0]["season"]))
+    except OSError as error:  # clinched teams then read >99% until the next run
+        print(f"standings not read: {error}")
     try:
         opponents = call(f"/{database}/query", {"sql": OPPONENTS})[0]["results"]
     except OSError as error:  # such as the table not being there yet
