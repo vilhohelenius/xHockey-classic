@@ -342,3 +342,9 @@ value (longer is better, also for goals against); the star marks the best. Every
 - The pie and the likely opponents are a page section, not part of the card or its share image.
 - Opponents come from `season_sim_opponents`. Only the first round is shown: the five likeliest, as a share of
   all simulations, next to the share missing the playoffs. A half written source is ignored.
+
+## Daily update trigger (2026-12-03)
+- A Cloudflare Worker (`cron-trigger/`) dispatches `update.yml` at 9:03 Helsinki; GitHub's own schedule was
+  removed as unreliable. Its cron runs at 06:03 and 07:03 UTC and the Worker picks the one that is 9 in Helsinki.
+- Deploy: `web/node_modules/.bin/wrangler deploy -c cron-trigger/wrangler.toml`. Secret `GITHUB_TOKEN`: a
+  fine-grained token for this repo, Actions read and write. When it expires the updates stop.
