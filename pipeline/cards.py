@@ -9,6 +9,7 @@ import pandas as pd
 
 import war
 
+PACE = 84  # games in a season from 2026-27; every season's rate is shown per this many
 MIN_5V5 = 200 * 60  # seconds of 5on5 ice time to be in the comparison group
 WEIGHTS = (3, 2, 1)  # this season and the two before, times games played
 PERCENTILES = ["war", *war.COMPONENTS, "g60", "a160"]
@@ -24,10 +25,10 @@ def percentile(values, group):
 
 
 def weighted_war(seasons):
-    """WAR per 82 games over seasons given newest first as (war, games), recent ones weighted more."""
+    """WAR per 84 games over seasons given newest first as (war, games), recent ones weighted more."""
     total = sum(w * value for w, (value, _) in zip(WEIGHTS, seasons))
     games = sum(w * gp for w, (_, gp) in zip(WEIGHTS, seasons))
-    return 82 * total / games if games else 0.0
+    return PACE * total / games if games else 0.0
 
 
 def age_on(born, day):
@@ -57,14 +58,14 @@ def player(wins, skaters, earlier, births, year):
 def percentiles(wins, group):
     """Adds cmp_n, cmp_season and pct_* to wins (one season's war_rows, in place), compared with group's players.
 
-    WAR and its parts are compared per 82 games, so that a season in progress can be held against a full one.
+    WAR and its parts are compared per 84 games, so that a season in progress can be held against a full one.
     A defenseman's total leaves finishing out, as HockeyStats' card does.
     """
     def rate(rows, name, defense):
         if name in ("g60", "a160"):
             return rows[name]
         value = rows[name] - rows["shoot"] if name == "war" and defense else rows[name]
-        return 82 * value / rows.gp
+        return PACE * value / rows.gp
 
     for defense in (True, False):
         def members(rows):

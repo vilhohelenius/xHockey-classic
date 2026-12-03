@@ -275,13 +275,14 @@ const SKATER_IMPACT: Column[] = [
   share("ozs_pct", "OZS%", "Offensive zone starts as a share of offensive and defensive zone starts.", "zs_o", "zs_d"),
 ];
 
+export const PACE = 84; // games in a season from 2026-27, as in pipeline/cards.py
 // Wins above replacement. Whole season and all strengths only: elsewhere the row is not rated.
 const WAR_NOTE = " Whole season and All strengths only. See the methodology page.";
 function rated(key: string, label: string, help: string, value = (r: Row) => n(r, key)): Column {
   return { key, label, help: help + WAR_NOTE, format: "rate", value: (r) => (r.strength === "all" && r.rated ? value(r) : null) };
 }
 const WAR = rated("war", "WAR", "Wins above replacement: the wins a player adds over a replacement level player, estimated by this site's model.");
-const WAR82 = rated("war82", "WAR/82", "WAR scaled to 82 games played. Unstable after few games.", (r) => (n(r, "gp") ? (82 * n(r, "war")) / n(r, "gp") : 0));
+const WAR82 = rated("war82", "WAR/84", "WAR scaled to 84 games, the schedule from 2026-27, in every season. Unstable after few games.", (r) => (n(r, "gp") ? (PACE * n(r, "war")) / n(r, "gp") : 0));
 const PARTS = [
   ["ev_off", "EV Off", "Wins from even strength offence (RAPM times ice time)."],
   ["ev_def", "EV Def", "Wins from even strength defence (RAPM times ice time)."],
@@ -321,7 +322,7 @@ const boxed = (key: string, label: string, value: (r: Row) => number): Column =>
 const BOX_WAR: Column[] = [
   GP, TOI,
   boxed("box_war", "Box WAR", (r) => n(r, "box_war")),
-  boxed("box_war82", "Box WAR/82", (r) => (n(r, "gp") ? (82 * n(r, "box_war")) / n(r, "gp") : 0)),
+  boxed("box_war82", "Box WAR/84", (r) => (n(r, "gp") ? (PACE * n(r, "box_war")) / n(r, "gp") : 0)),
 ];
 const BOX_TAB = { label: "Box WAR", sided: false, sort: "box_war", strength: "all", anyWindow: true, columns: (_: Side) => BOX_WAR };
 const SKATER_BOX_NOTE = "Experimental: WAR estimated from box score statistics. It sees defence poorly, especially for defensemen.";

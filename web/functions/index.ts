@@ -27,13 +27,17 @@ export const onRequestGet: PagesFunction<{ DB: D1Database }> = async ({ request,
       <span class="hl-value">${escapeHtml(r.value)}</span></li>`);
     return `<section class="stat-card hl-card"><h3><a href="${escapeHtml(link)}">${escapeHtml(title)}</a></h3><p>${escapeHtml(description)}</p><ol>${items.join("")}</ol></section>`;
   };
-  const sections = [...new Set(rows.map((r) => r.section))].map((section) => {
+  const titles = [...new Set(rows.map((r) => r.section))];
+  const anchor = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const jumps = titles.map((t) => `<a class="filter-btn" href="#${anchor(t)}">${escapeHtml(t)}</a>`).join("");
+  const sections = titles.map((section) => {
     const cards = [...new Set(rows.filter((r) => r.section === section).map((r) => r.card))];
-    return `<h2 class="hl-heading">${escapeHtml(section)}</h2><div class="hl-grid">${cards.map(renderCard).join("")}</div>`;
+    return `<h2 class="hl-heading" id="${anchor(section)}">${escapeHtml(section)}</h2><div class="hl-grid">${cards.map(renderCard).join("")}</div>`;
   });
   const subtitle = rows.length ? `<p class="subtitle">Games through ${escapeHtml(rows[0].through)}</p>` : "";
   return page(request, "Overview", "overview", `
     <div class="page-header"><h1>Overview</h1>${subtitle}</div>
+    ${jumps ? `<nav class="jump-links" aria-label="Sections">${jumps}</nav>` : ""}
     ${sections.join("") || '<p class="empty-note">No data yet.</p>'}
   `);
 };

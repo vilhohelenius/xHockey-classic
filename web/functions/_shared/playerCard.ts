@@ -1,6 +1,6 @@
 // The body of a player's card. Pure, so it can be tested with node; the values come ready from the pipeline.
 import { escapeHtml } from "./layout.ts";
-import { GOALIE_TABS, SKATER_TABS, type Column, type Row } from "./stats.ts";
+import { GOALIE_TABS, PACE, SKATER_TABS, type Column, type Row } from "./stats.ts";
 import { formatValue, seasonLabel } from "./table.ts";
 
 const num = (row: Row, key: string) => Number(row[key] ?? 0);
@@ -24,9 +24,9 @@ function percentileRow(row: Row, key: string, label: string): string {
   const used = !USAGE[key] || num(row, USAGE[key]) >= 60 * num(row, "gp");
   const pct = used && num(row, "cmp_n") ? num(row, `pct_${key}`) : null;
   const text = pct === null ? (used ? "–" : "NA") : String(pct);
-  // WAR parts are shown, as they are ranked, per 82 games; a defenseman's total without finishing
+  // WAR parts are shown, as they are ranked, per 84 games; a defenseman's total without finishing
   const value = key === "g60" || key === "a160" ? num(row, key)
-    : num(row, "gp") ? (82 * (num(row, key) - (key === "war" && row.position === "D" ? num(row, "shoot") : 0))) / num(row, "gp") : 0;
+    : num(row, "gp") ? (PACE * (num(row, key) - (key === "war" && row.position === "D" ? num(row, "shoot") : 0))) / num(row, "gp") : 0;
   if (key === "war" && row.position === "D") label = "WAR without finishing";
   return `<tr><th scope="row">${label}</th>
     <td class="pct-cell"><span class="pct-bar" aria-hidden="true"><span style="width:${pct ?? 0}%"></span></span></td>
@@ -35,9 +35,9 @@ function percentileRow(row: Row, key: string, label: string): string {
 
 const big = (label: string, value: string) => `<div class="stat-card big-stat"><span>${label}</span><b>${value}</b></div>`;
 
-/** Bars of WAR per 82 games by season, oldest first; negative ones hang below the line. */
+/** Bars of WAR per 84 games by season, oldest first; negative ones hang below the line. */
 function trend(rows: Row[]): string {
-  const values = [...rows].reverse().map((r) => ({ season: seasonLabel(num(r, "season")), v: num(r, "gp") ? (82 * num(r, "war")) / num(r, "gp") : 0 }));
+  const values = [...rows].reverse().map((r) => ({ season: seasonLabel(num(r, "season")), v: num(r, "gp") ? (PACE * num(r, "war")) / num(r, "gp") : 0 }));
   const max = Math.max(1, ...values.map((p) => Math.abs(p.v)));
   const height = values.some((p) => p.v < 0) ? 155 : 95; // room under the line only when needed
   const bars = values.map((p, i) => {
@@ -46,7 +46,7 @@ function trend(rows: Row[]): string {
     return `<rect x="${x}" y="${p.v >= 0 ? 70 - h : 70}" width="60" height="${h}"/>
       <text x="${x + 30}" y="${p.v >= 0 ? 64 - h : 84 + h}">${p.v.toFixed(1)}</text><text x="${x + 30}" y="${height - 5}">${p.season}</text>`;
   });
-  return `<svg class="trend" viewBox="0 0 ${values.length * 90} ${height}" style="max-width:${values.length * 110}px" role="img" aria-label="WAR per 82 games: ${values.map((p) => `${p.season} ${p.v.toFixed(1)}`).join(", ")}">
+  return `<svg class="trend" viewBox="0 0 ${values.length * 90} ${height}" style="max-width:${values.length * 110}px" role="img" aria-label="WAR per 84 games: ${values.map((p) => `${p.season} ${p.v.toFixed(1)}`).join(", ")}">
     <line x1="0" x2="${values.length * 90}" y1="70" y2="70"/>${bars.join("")}</svg>`;
 }
 
@@ -75,7 +75,7 @@ export function playerCard(rows: Row[], selected: number, goalie?: Row): string 
       ${row.headshot ? `<img src="${escapeHtml(String(row.headshot))}" alt="" width="96" height="96">` : ""}
       <div><h1>${escapeHtml(String(row.name))}</h1><p class="subtitle">${escapeHtml(facts.join(" · "))}</p></div></div>
     <nav class="season-picker" aria-label="Season">${picker}</nav>
-    <div class="big-stats">${big("3-season weighted WAR/82", war(num(rows[0], "war3")))}${big("WAR this season shown", war(num(row, "war")))}${big("WAR/82", num(row, "gp") ? war((82 * num(row, "war")) / num(row, "gp")) : "–")}${big("Games", String(num(row, "gp")))}</div>`;
+    <div class="big-stats">${big("3-season weighted WAR/84", war(num(rows[0], "war3")))}${big("WAR this season shown", war(num(row, "war")))}${big("WAR/84", num(row, "gp") ? war((PACE * num(row, "war")) / num(row, "gp")) : "–")}${big("Games", String(num(row, "gp")))}</div>`;
 
   let main: string;
   if (isGoalie) {
@@ -95,7 +95,7 @@ export function playerCard(rows: Row[], selected: number, goalie?: Row): string 
     main = section("Percentiles", `<p class="card-note">${note}</p>
       <table class="pct-table"><thead><tr><th scope="col">Part</th><th></th><th scope="col">Pct</th><th scope="col">Value</th></tr></thead>
       <tbody>${PERCENTILES.map(([key, label]) => percentileRow(row, key, label)).join("")}</tbody></table>
-      <p class="card-note">WAR parts are wins per 82 games; the last two rows are per 60 minutes. PP and PK show NA under a minute a game.</p>`);
+      <p class="card-note">WAR parts are wins per 84 games; the last two rows are per 60 minutes. PP and PK show NA under a minute a game.</p>`);
   }
 
   const parts = isGoalie ? [] : SKATER_TABS.war.columns("for").filter((c) => ["ev_off", "ev_def", "pp_off", "pk_def", "pen", "shoot"].includes(c.key));
@@ -103,6 +103,6 @@ export function playerCard(rows: Row[], selected: number, goalie?: Row): string 
     rows.map((r) => [seasonLabel(num(r, "season")), escapeHtml(String(r.team)), String(num(r, "gp")), war(num(r, "war")),
       ...(isGoalie ? [war(num(r, "gaa_gsax"))] : parts.map((c) => war(num(r, c.key))))]));
 
-  return `${head}${main}${section("By season", `${trend(rows)}<p class="card-note">Bars: WAR per 82 games. A season in progress is unstable. Several seasons say more than one.</p>${history}`)}
+  return `${head}${main}${section("By season", `${trend(rows)}<p class="card-note">Bars: WAR per 84 games. A season in progress is unstable. Several seasons say more than one.</p>${history}`)}
     <p class="card-note">A card describes recent performance as this model estimates it, not who is the better player. <a href="/methodology">Methodology</a></p>`;
 }

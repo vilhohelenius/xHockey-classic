@@ -29,7 +29,7 @@ def test_percentiles_use_own_group_with_enough_ice_time():
     assert list(out.cmp_n.dropna().unique()) == [4, 1]  # forwards, defensemen
     assert list(out.pct_war.loc[[7, 1, 2, 3, 4]]) == [0, 25, 50, 75, 100]  # monotonic, 0-100
     assert np.isnan(out.pct_war[6]) and np.isnan(out.age[2]) and out.age[1] == 26
-    assert out.war3[1] == 82 * (3 * 1 + 2 * 1) / (3 * 41 + 2 * 82)
+    assert out.war3[1] == 84 * (3 * 1 + 2 * 1) / (3 * 41 + 2 * 82)
 
 
 def test_standings_and_ranks():

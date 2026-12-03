@@ -29,7 +29,7 @@ export const onRequestGet: PagesFunction = ({ request }) =>
       "No confidence intervals. Small differences between players mean nothing; penalty kill values repeat especially poorly.",
       "Goalie effects are not part of the skater regression. Faceoffs are not a part of WAR.",
       "A traded player counts for the latest team.",
-      "A season in progress gives a partial total; WAR/82 is unstable early on.",
+      "A season in progress gives a partial total; WAR/84 is unstable early on.",
     ]))}
     ${section("Credit", `<p>The WAR approach follows the work published by Patrick Bacon (TopDownHockey). xHockey is not affiliated with HockeyStats.com, and its numbers are not comparable one to one with theirs.</p>`)}
   `);

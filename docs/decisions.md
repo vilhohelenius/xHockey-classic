@@ -293,3 +293,8 @@ should not be read as the value of an action.
 
 Limitation: between a season's end and the next one's first games, the finished season is still compared with
 the one before it.
+
+## 84 game pace, name search, comparison groundwork (2026-12-03)
+
+WAR rates are per 84 games (was 82) in every season, so that seasons compare; the schedule grew in 2026-27.
+Column keys (`war82`, `box_war82`) are unchanged to keep old links working.
