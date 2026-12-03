@@ -7,10 +7,7 @@ export const onRequestGet = tablePage({
   key: "teams",
   title: "Teams",
   nameLabel: "Team",
-  sql: {
-    seasons: "SELECT DISTINCT season FROM team_stats ORDER BY season DESC",
-    rows: 'SELECT * FROM team_stats WHERE season = ? AND "window" = ? AND strength = ?',
-  },
+  table: "team_rows",
   team: (row) => String(row.abbrev),
   nameCell: (row) => {
     const abbrev = escapeHtml(String(row.abbrev));

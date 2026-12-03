@@ -9,7 +9,8 @@ export interface TablePage extends Spec {
   key: "teams" | "players" | "goalies";
   title: string;
   nameLabel: string;
-  sql: { seasons: string; rows: string; teamGames?: string };
+  table: string;
+  teamGames?: boolean; // default minimum GP follows the teams' games
   team: (row: Row) => string;
   nameCell: (row: Row) => string;
 }
@@ -57,7 +58,7 @@ function filters(config: TablePage, state: State, seasons: number[], abbrevs: st
       <select name="season" aria-label="Season">${seasons.map((s) => option(s, seasonLabel(s), s === state.season)).join("")}</select>
       <select name="strength" aria-label="Strength">${options(STRENGTHS, state.strength)}</select>
       ${segmented("window", WINDOWS, state.window)}
-      ${segmented("view", config.skaters ? { total: VIEWS.total, game: VIEWS.game } : VIEWS, state.view)}
+      ${segmented("view", VIEWS, state.view)}
       ${config.skaters ? `<select name="pos" aria-label="Position">${options(POSITIONS, state.pos)}</select>
       <input type="search" name="q" aria-label="Player name" placeholder="Search player" value="${escapeHtml(state.q)}" maxlength="40">` : ""}
       <details class="multi-select">
@@ -101,15 +102,18 @@ function table(config: TablePage, rows: Row[], state: State, seasons: number[]):
 
 export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> => async ({ request, env }) => {
   const { key, title, tabs } = config;
-  const seasons = (await env.DB.prepare(config.sql.seasons).all<{ season: number }>()).results.map((r) => r.season);
+  const seasons = (await env.DB.prepare(`SELECT DISTINCT season FROM ${config.table} ORDER BY season DESC`).all<{ season: number }>()).results.map((r) => r.season);
   const heading = `<div class="page-header"><h1>${title}</h1></div>`;
   if (!seasons.length) return page(request, title, key, `${heading}<p class="empty-note">No data yet.</p>`);
 
   const state = parseState(new URL(request.url).searchParams, seasons, config);
-  const all = (await env.DB.prepare(config.sql.rows).bind(state.season, state.window, state.strength).all<Row>()).results;
+  // One stored row holds every strength as JSON; zero values are left out.
+  const stored = (await env.DB.prepare(`SELECT *, json_extract(data, '$."' || ?3 || '"') AS stats FROM ${config.table} WHERE season = ?1 AND "window" = ?2`)
+    .bind(state.season, state.window, state.strength).all<Row>()).results;
+  const all: Row[] = stored.map(({ data, stats, ...row }) => ({ ...row, ...JSON.parse(String(stats ?? "{}")), strength: state.strength }));
   // Default minimum: a quarter of the most games any team has played in this window.
-  const teamGames = config.sql.teamGames
-    ? await env.DB.prepare(config.sql.teamGames).bind(state.season, state.window).first<number>("gp")
+  const teamGames = config.teamGames
+    ? await env.DB.prepare(`SELECT MAX(gp) AS gp FROM team_rows WHERE season = ? AND "window" = ?`).bind(state.season, state.window).first<number>("gp")
     : 0;
   const defaultGp = Math.round((teamGames ?? 0) / 4);
   const mingp = state.mingp ?? defaultGp;

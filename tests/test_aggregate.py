@@ -46,6 +46,20 @@ def test_skaters_against_boxscore():
                 assert mine[ours] == p[theirs], (d["id"], p["playerId"], ours, mine[ours], p[theirs])
 
 
+def test_on_ice_boundaries():
+    """A shot at 0:10 belongs to a player leaving then, not to one arriving; off-ice is the rest."""
+    d = {"homeTeam": {"id": 1}, "awayTeam": {"id": 2},
+         "rosterSpots": [{"playerId": i, "teamId": 1, "positionCode": "C"} for i in (11, 12)],
+         "plays": [{"sortOrder": 1, "eventId": 5, "typeDescKey": "blocked-shot", "timeInPeriod": "00:10",
+                    "situationCode": "1551", "periodDescriptor": {"number": 1, "periodType": "REG"},
+                    "details": {"eventOwnerTeamId": 1}}]}
+    rows = a.onice_rows(d, pd.DataFrame(), [[11, 1, 1, 0, 10], [12, 1, 1, 10, 30]])
+    s = a.frame(rows, 1).groupby("id").sum(numeric_only=True)
+    assert (s.on_attempts_for[11], s.off_attempts_for[11]) == (1, 0)
+    assert (s.on_attempts_for[12], s.off_attempts_for[12]) == (0, 1)
+    assert (s.toi[11], s.toi[12]) == (10, 20)
+
+
 def test_golden_xg():
     gold = pd.read_csv(ROOT / "tests" / "golden_2024020001.csv")
     shots = a.score_shots([ROOT / "data" / "pbp" / "2024020001.json"])
@@ -59,10 +73,13 @@ def test_against_boxscore():
     """Goals, shots on goal and goalie ice time of sampled games match the NHL boxscore."""
     paths = sorted((ROOT / "data" / "pbp").glob("202502*.json"))[::130]
     assert paths
-    toi_errors = []
+    toi_errors, skater_errors = [], []
     for path in paths:
         d = json.loads(path.read_text())
-        teams, goalies = a.game_rows(d, a.score_shots([path]))
+        shots, shifts = a.score_shots([path]), a.load_shifts(path)
+        assert shifts, (d["id"], "no shift chart")
+        teams, goalies = a.game_rows(d, shots, shifts)
+        ice = a.frame(a.onice_rows(d, shots, shifts), d["id"]).groupby("id")["toi"].sum()
         t = a.frame(teams, d["id"]).groupby("id").sum(numeric_only=True)
         g = a.frame(goalies, d["id"]).groupby("id")["toi"].sum()
         box = get(f"https://api-web.nhle.com/v1/gamecenter/{d['id']}/boxscore")
@@ -70,6 +87,10 @@ def test_against_boxscore():
         win = max(("homeTeam", "awayTeam"), key=lambda s: box[s]["score"])
         for side in ("homeTeam", "awayTeam"):
             team = box[side]
+            for group in ("forwards", "defense"):
+                for p in box["playerByGameStats"][side][group]:
+                    m, sec = map(int, p["toi"].split(":"))
+                    skater_errors.append(abs(ice.get(p["playerId"], 0) - (m * 60 + sec)))
             assert t.goals_for[team["id"]] == team["score"] - (shootout and side == win), (d["id"], "goals")
             assert t.sog_for[team["id"]] == team["sog"], (d["id"], "sog", t.sog_for[team["id"]], team["sog"])
             for p in box["playerByGameStats"][side]["goalies"]:
@@ -77,7 +98,8 @@ def test_against_boxscore():
                 if m or s:
                     toi_errors.append(abs(g.get(p["playerId"], 0) - (m * 60 + s)))
     print(f"goalie TOI error s: median {np.median(toi_errors):.0f}, max {max(toi_errors):.0f} (n={len(toi_errors)})")
-    assert np.median(toi_errors) <= 10
+    print(f"skater TOI error s: median {np.median(skater_errors):.0f}, max {max(skater_errors):.0f} (n={len(skater_errors)})")
+    assert np.median(toi_errors) <= 1 and np.median(skater_errors) <= 1
 
 
 if __name__ == "__main__":

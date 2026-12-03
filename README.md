@@ -16,16 +16,18 @@ Cloudflare Pages Functions render them.
 ```sh
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python pipeline/download.py 2024 2025 2026    # play-by-play, cached in data/
-.venv/bin/python pipeline/aggregate.py 2024 2025 2026   # -> data/xhockey.sqlite
+.venv/bin/python pipeline/aggregate.py 2024 2025 2026   # -> data/d1.sql
 .venv/bin/python tests/test_aggregate.py
 .venv/bin/python tests/test_highlights.py
+.venv/bin/python tests/test_d1.py
+.venv/bin/python tests/test_download.py
 ```
 
 Web app, on the data produced above:
 
 ```sh
 cd web && npm install
-npm run db:local   # copy data/xhockey.sqlite into the local D1
+npm run db:local   # load data/d1.sql into the local D1
 npm run dev
 npm run typecheck && npm test
 ```

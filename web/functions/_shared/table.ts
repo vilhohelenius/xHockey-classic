@@ -10,7 +10,7 @@ export const POSITIONS = { all: "All positions", F: "Forwards", C: "Centers", L:
 export interface Spec {
   tabs: Record<string, Tab>;
   strength: string;
-  skaters?: boolean; // position and name filters; no per 60 view without ice time
+  skaters?: boolean; // position and name filters
 }
 
 export const SKATERS: Spec = { tabs: SKATER_TABS, strength: "all", skaters: true };
@@ -48,13 +48,12 @@ export function parseState(q: URLSearchParams, seasons: number[], spec: Spec = T
   if (sort !== "name" && !columns.some((c) => c.key === sort)) sort = fallbackSort;
   const season = Number(q.get("season"));
   const mingp = q.get("mingp");
-  const view = pick<View>(q.get("view"), VIEWS, "total");
   return {
     spec,
     season: seasons.includes(season) ? season : seasons[0],
     strength: pick(q.get("strength"), STRENGTHS, spec.strength),
     window: pick(q.get("window"), WINDOWS, "season"),
-    view: spec.skaters && view === "p60" ? "total" : view,
+    view: pick<View>(q.get("view"), VIEWS, "total"),
     tab,
     side,
     pos: spec.skaters ? pick(q.get("pos"), POSITIONS, "all") : "all",

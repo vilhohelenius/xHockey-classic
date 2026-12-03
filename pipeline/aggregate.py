@@ -1,4 +1,4 @@
-"""Play-by-play -> team, goalie and skater aggregate tables in data/xhockey.sqlite.
+"""Play-by-play -> team, goalie and skater aggregate tables, written as data/d1.sql.
 
 One row per (season, window, strength, team or player). Only sums are stored;
 percentages, per game and per 60 are derived when displayed.
@@ -7,9 +7,9 @@ Usage: python pipeline/aggregate.py 2024 2025 2026
 """
 import json
 import pathlib
-import sqlite3
 import sys
 import time
+from collections import defaultdict
 
 import pandas as pd
 
@@ -17,9 +17,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "xg"))  # the vendored modules do "import features"
 
 import adjust  # noqa: E402
+import d1  # noqa: E402
 import features  # noqa: E402
 import outcomes  # noqa: E402
 from highlights import highlights  # noqa: E402
+from onice import seconds_on_ice, situation  # noqa: E402
 
 # ev includes 5on5; all = ev + pp + pk
 STRENGTHS = ["all", "5on5", "ev", "pp", "pk"]
@@ -47,11 +49,11 @@ def plays_of(d):
             if p["periodDescriptor"]["periodType"] != "SO" and p["periodDescriptor"]["number"] <= 4]
 
 
-def ice_time(d):
+def estimated_ice_time(d):
     """Seconds by (team, strength) and (goalie, strength).
 
     ponytail: time between two events counts for the later event's situationCode, and for the goalie
-    last (or first, at period start) seen facing a shot. Off by seconds; exact once shifts are loaded.
+    last (or first, at period start) seen facing a shot. Off by seconds; used only without a shift chart.
     """
     home, away = d["homeTeam"]["id"], d["awayTeam"]["id"]
     teams, goalies = {}, {}
@@ -93,6 +95,93 @@ def ice_time(d):
     return teams, goalies
 
 
+def ice_time(d, shifts):
+    """Seconds by (team, strength) and (goalie, strength), exact when the game has a shift chart."""
+    if not shifts:
+        return estimated_ice_time(d)
+    home, away = d["homeTeam"]["id"], d["awayTeam"]["id"]
+    team_of, goalies = rosters(d, shifts)
+    teams, nets = {}, {}
+    for seconds in seconds_on_ice(shifts).values():
+        for on in seconds:
+            code = situation(on, team_of, goalies, home)
+            for team, is_home in ((home, True), (away, False)):
+                s = strength(code, is_home)
+                teams[team, s] = teams.get((team, s), 0) + 1
+                for player in on:
+                    if player in goalies and team_of[player] == team:
+                        nets[player, s] = nets.get((player, s), 0) + 1
+    return teams, nets
+
+
+def rosters(d, shifts):
+    """({player: team}, goalie ids)."""
+    team_of = {player: team for player, team, *_ in shifts}
+    team_of |= {p["playerId"]: p["teamId"] for p in d["rosterSpots"]}
+    return team_of, {p["playerId"] for p in d["rosterSpots"] if p["positionCode"] == "G"}
+
+
+def onice_rows(d, shots, shifts):
+    """On-ice, off-ice, zone start and ice time stats of skaters as (player, strength, {stat: value})."""
+    if not shifts:
+        return []
+    home, away = d["homeTeam"]["id"], d["awayTeam"]["id"]
+    other = {home: away, away: home}
+    team_of, goalies = rosters(d, shifts)
+    skaters = {player for player, *_ in shifts} - goalies
+    scored = {r.eventId: r for r in shots.itertuples()}
+    ice = seconds_on_ice(shifts)
+    starts = defaultdict(set)  # (period, second) -> players whose shift begins
+    for player, _, period, start, _ in shifts:
+        starts[period, start].add(player)
+
+    toi, on, total = defaultdict(int), defaultdict(float), defaultdict(float)
+    zones = []
+    for seconds in ice.values():
+        for second in seconds:
+            code = situation(second, team_of, goalies, home)
+            by_team = {home: strength(code, True), away: strength(code, False)}
+            for player in second & skaters:
+                toi[player, by_team[team_of[player]]] += 1
+
+    for p in plays_of(d):
+        typ, det, code = p["typeDescKey"], p.get("details", {}), p.get("situationCode")
+        owner = det.get("eventOwnerTeamId")
+        period, t = p["periodDescriptor"]["number"], features._sec(p["timeInPeriod"])
+        seconds = ice.get(period, [])
+        if owner not in other:
+            continue
+        if typ == "faceoff" and t < len(seconds):
+            for player in starts.get((period, t), set()) & skaters:
+                zone = det.get("zoneCode")  # seen by the winner
+                if team_of[player] != owner:
+                    zone = {"O": "D", "D": "O"}.get(zone, zone)
+                if zone in ("O", "N", "D"):
+                    zones.append((player, strength(code, team_of[player] == home), {f"zs_{zone.lower()}": 1}))
+        if typ not in features.SHOT_EVENTS and typ != "blocked-shot":
+            continue
+        stats = {"attempts": 1}
+        if typ != "blocked-shot":
+            stats |= {"unblocked": 1, "goals": int(typ == "goal")}
+            if (r := scored.get(p["eventId"])) is not None:
+                stats["xg"] = r.xg
+        now = seconds[max(t - 1, 0)] if max(t - 1, 0) < len(seconds) else set()
+        for team in (owner, other[owner]):
+            side, s = "for" if team == owner else "against", strength(code, team == home)
+            for name, value in stats.items():
+                total[team, s, f"{name}_{side}"] += value
+                for player in now & skaters:
+                    if team_of[player] == team:
+                        on[player, s, f"{name}_{side}"] += value
+
+    rows = [(player, s, {"toi": v}) for (player, s), v in toi.items()]
+    rows += [(player, s, {f"on_{name}": v}) for (player, s, name), v in on.items()]
+    # off-ice: the team's total in this game minus what happened with the player on the ice
+    rows += [(player, s, {f"off_{name}": value - on.get((player, s, name), 0)})
+             for player in skaters for (team, s, name), value in total.items() if team == team_of[player]]
+    return rows + zones
+
+
 def score_shots(paths):
     """features.build rows with all model outputs and actual outcomes attached."""
     shots = features.build(paths)
@@ -107,7 +196,7 @@ def score_shots(paths):
     return shots.join(pred.drop(columns=["gameId", "eventId"]))
 
 
-def game_rows(d, shots):
+def game_rows(d, shots, shifts=()):
     """Long-format stats of one game: (team rows, goalie rows) as lists of (key, strength, {stat: value})."""
     home, away = d["homeTeam"]["id"], d["awayTeam"]["id"]
     other = {home: away, away: home}
@@ -182,7 +271,7 @@ def game_rows(d, shots):
                         g |= {f"{name}_shots": 1, f"{name}_goals": goal, f"{name}_xg": r.xg_goalie}
             add(goalies, gid, code, not is_home, g)
 
-    team_toi, goalie_toi = ice_time(d)
+    team_toi, goalie_toi = ice_time(d, shifts)
     teams += [(t, s, {"toi": v}) for (t, s), v in team_toi.items()]
     goalies += [(g, s, {"toi": v}) for (g, s), v in goalie_toi.items()]
     return teams, goalies
@@ -261,12 +350,25 @@ def windows(per_game, dates):
     return pd.concat(out, ignore_index=True)
 
 
+def load_shifts(path):
+    """The shift chart saved for a play-by-play file, or [] if the NHL has none."""
+    file = path.parent.parent / "shifts" / path.name
+    if not file.exists():
+        return []
+    d = json.loads(path.read_text())
+    teams = (d["homeTeam"]["id"], d["awayTeam"]["id"])
+    return [row for row in json.loads(file.read_text())["rows"] if row[1] in teams]  # a few charts have stray rows
+
+
 def season_tables(year, paths):
     shots = score_shots(paths)
     by_game = dict(tuple(shots.groupby("gameId")))
     team_rows, goalie_rows, skater_frames, dates, abbrev, players, last_team = [], [], [], {}, {}, {}, {}
+    without_shifts = 0
     for path in paths:
         d = json.loads(path.read_text())
+        shifts = load_shifts(path)
+        without_shifts += not shifts
         gid = d["id"]
         dates[gid] = d["gameDate"]
         for side in ("homeTeam", "awayTeam"):
@@ -275,11 +377,14 @@ def season_tables(year, paths):
             players[p["playerId"]] = (f"{p['firstName']['default']} {p['lastName']['default']}", p.get("headshot"), p["positionCode"])
             if dates[gid] >= last_team.get(p["playerId"], ("",))[0]:
                 last_team[p["playerId"]] = (dates[gid], p["teamId"])
-        t, g = game_rows(d, by_game.get(gid, shots.iloc[:0]))
+        game_shots = by_game.get(gid, shots.iloc[:0])
+        t, g = game_rows(d, game_shots, shifts)
         team_rows.append(frame(t, gid))
         goalie_rows.append(frame(g, gid))
-        skater_frames.append(frame(skater_rows(d, by_game.get(gid, shots.iloc[:0])), gid))
+        skater_frames.append(frame(skater_rows(d, game_shots) + onice_rows(d, game_shots, shifts), gid))
 
+    if without_shifts:  # their skaters get no ice time, so per 60 values run slightly high
+        print(f"{year}: {without_shifts} games without a shift chart")
     teams = windows(pd.concat(team_rows, ignore_index=True), dates)
     goalies = windows(pd.concat(goalie_rows, ignore_index=True), dates)
     teams.insert(0, "abbrev", teams.id.map(abbrev))
@@ -306,12 +411,10 @@ def main(years):
         results.append(season_tables(year, paths))
         print(f"{year}: {len(paths)} games in {time.time() - start:.0f}s", flush=True)
     cards = highlights(*results[-1], results[-1][0].attrs["through"])
-    with sqlite3.connect(ROOT / "data" / "xhockey.sqlite") as db:
-        cards.to_sql("highlights", db, if_exists="replace", index=False)
-        for name, frames in zip(("team_stats", "goalie_stats", "skater_stats"), zip(*results)):
-            df = pd.concat(frames, ignore_index=True).fillna(0).rename(columns={"id": f"{name.split('_')[0]}_id"})
-            df.round(4).to_sql(name, db, if_exists="replace", index=False)
-            print(name, df.shape)
+    frames = {name: pd.concat(parts, ignore_index=True) for name, parts in zip(d1.TABLES, zip(*results))}
+    (ROOT / "data" / "d1.sql").write_text(d1.script(frames, cards))
+    for name, df in frames.items():
+        print(name, df.shape)
 
 
 if __name__ == "__main__":

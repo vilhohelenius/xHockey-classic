@@ -64,7 +64,8 @@ test("skater columns and filters", () => {
   const col = (key: string) => SKATER_TABS.overview.columns("for").find((c) => c.key === key)!;
   assert.deepEqual([col("points").value(row, "total"), col("points").value(row, "game"), col("gax").value(row, "total")], [6, 3, 1]);
   const state = parseState(new URLSearchParams("pos=F&q=stutz&view=p60"), seasons, SKATERS);
-  assert.equal(state.view, "total");
+  const rel = SKATER_TABS.impact.columns("for").find((c) => c.key === "rel_xg")!;
+  assert.equal(rel.value({ on_xg_for: 3, on_xg_against: 1, off_xg_for: 1, off_xg_against: 1 }, "total"), 25);
   assert.ok(matches(row, state));
   assert.ok(!matches({ ...row, position: "D" }, state));
   assert.deepEqual(parseState(new URLSearchParams(href(state, {}, seasons)), seasons, SKATERS), state);

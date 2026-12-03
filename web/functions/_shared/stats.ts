@@ -49,7 +49,7 @@ const GP: Column = { key: "gp", label: "GP", help: "Games played.", format: "cou
 
 const TOI: Column = {
   key: "toi", label: "TOI", format: "time",
-  help: "Ice time in the selected strength (per game in the per game and per 60 views). Estimated from the time between play-by-play events, so it can be off by seconds per game.",
+  help: "Ice time in the selected strength (per game in the per game and per 60 views). From the NHL shift charts.",
   value: (row, view) => (view === "total" ? n(row, "toi") : n(row, "gp") ? n(row, "toi") / n(row, "gp") : null),
 };
 
@@ -181,13 +181,13 @@ const REBOUNDS: Column[] = [
   count("cont_out", "Out zone", "Attempts faced after which play left the goalie's defensive zone."),
 ];
 
-// Skaters: individual numbers only. Ice time and on-ice stats need shift data (not loaded yet).
+// Skaters.
 const sum = (key: string, label: string, help: string, keys: string[], format: Format = "int"): Column =>
   ({ key, label, help, format, value: (r, view) => scaled(keys.reduce((total, k) => total + n(r, k), 0), r, view) });
 const IXG = "Individual expected goals: the summed goal probability of the player's own unblocked attempts.";
 
 const SKATER_OVERVIEW: Column[] = [
-  GP,
+  GP, TOI,
   count("goals", "G", "Goals. Shootouts are excluded."),
   sum("assists", "A", "Assists, primary and secondary.", ["a1", "a2"]),
   sum("points", "P", "Points: goals and assists.", ["goals", "a1", "a2"]),
@@ -227,9 +227,52 @@ const SKATER_OTHER: Column[] = [
   count("pim", "PIM", "Penalty minutes."),
 ];
 
+const ON = "while the player was on the ice";
+const pctOf = (row: Row, a: string, b: string) => {
+  const total = n(row, a) + n(row, b);
+  return total > 0 ? (100 * n(row, a)) / total : null;
+};
+/** On-ice share minus the team's share in the same games without the player. */
+function relative(key: string, label: string, what: string, stat: string): Column {
+  return {
+    key, label, format: "pct", help: `On-ice ${what} share minus the team's share in the same games with the player off the ice. Positive is better.`,
+    value: (r) => {
+      const on = pctOf(r, `on_${stat}_for`, `on_${stat}_against`);
+      const off = pctOf(r, `off_${stat}_for`, `off_${stat}_against`);
+      return on === null || off === null ? null : on - off;
+    },
+  };
+}
+
+const SKATER_ONICE: Column[] = [
+  GP, TOI,
+  share("on_xgf_pct", "xGF%", `Share of expected goals ${ON}.`, "on_xg_for", "on_xg_against"),
+  share("on_cf_pct", "CF%", `Share of ${CORSI} ${ON}.`, "on_attempts_for", "on_attempts_against"),
+  share("on_ff_pct", "FF%", `Share of ${FENWICK} ${ON}.`, "on_unblocked_for", "on_unblocked_against"),
+  share("on_gf_pct", "GF%", `Share of goals ${ON}.`, "on_goals_for", "on_goals_against"),
+  xg("on_xg_for", "xGF", `The team's expected goals ${ON}.`),
+  xg("on_xg_against", "xGA", `Opponents' expected goals ${ON}.`),
+  count("on_goals_for", "GF", `Goals for ${ON}.`),
+  count("on_goals_against", "GA", `Goals against ${ON}.`),
+];
+
+const SKATER_IMPACT: Column[] = [
+  GP, TOI,
+  relative("rel_xg", "xGF% rel", "expected goals", "xg"),
+  relative("rel_cf", "CF% rel", "shot attempt", "attempts"),
+  relative("rel_gf", "GF% rel", "goal", "goals"),
+  share("off_xgf_pct", "Off xGF%", "The team's expected goal share with the player off the ice.", "off_xg_for", "off_xg_against"),
+  count("zs_o", "OZ starts", "Shifts that began with a faceoff in the offensive zone."),
+  count("zs_n", "NZ starts", "Shifts that began with a faceoff in the neutral zone."),
+  count("zs_d", "DZ starts", "Shifts that began with a faceoff in the defensive zone."),
+  share("ozs_pct", "OZS%", "Offensive zone starts as a share of offensive and defensive zone starts.", "zs_o", "zs_d"),
+];
+
 export const SKATER_TABS = {
   overview: { label: "Overview", sided: false, sort: "points", columns: (_: Side) => SKATER_OVERVIEW },
   shooting: { label: "Shooting", sided: false, sort: "attempts", columns: (_: Side) => SKATER_SHOOTING },
+  onice: { label: "On-ice", sided: false, sort: "on_xgf_pct", columns: (_: Side) => SKATER_ONICE },
+  impact: { label: "Impact & usage", sided: false, sort: "rel_xg", columns: (_: Side) => SKATER_IMPACT },
   other: { label: "Other", sided: false, sort: "hits", columns: (_: Side) => SKATER_OTHER },
 };
 
