@@ -25,7 +25,9 @@ within 5 seconds: first the API's chart, else NHL's HTML report.
 
 RAPM (`pipeline/rapm.py`) estimates each skater's effect on expected goals per 60 by ridge regression over
 stints, at even strength, on the power play and on the penalty kill, into `rapm_rows` (not shown on the site
-yet). See `docs/decisions.md`.
+yet).
+WAR (`pipeline/war.py`) turns those ratings, penalties, finishing and goaltending into wins above
+replacement (`war_rows`; the season's coefficients are in `war_season`). See `docs/decisions.md`.
 
 The models in `xg/` are copied unchanged from xGoalBoost (see `xg/SOURCE.md`).
 
@@ -46,6 +48,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python pipeline/aggregate.py 2024 2025 2026   # -> data/d1.sql
 .venv/bin/python tests/test_aggregate.py
 .venv/bin/python tests/test_rapm.py
+.venv/bin/python tests/test_war.py     # needs data/season from aggregate.py
 .venv/bin/python tests/test_highlights.py
 .venv/bin/python tests/test_d1.py
 .venv/bin/python tests/test_download.py

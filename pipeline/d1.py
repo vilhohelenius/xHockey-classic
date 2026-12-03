@@ -10,7 +10,9 @@ import json
 TABLES = {"team_rows": ["abbrev"], "goalie_rows": ["name", "team", "headshot"],
           "skater_rows": ["name", "team", "headshot", "position"],
           "line_rows": ["name", "team", "position"],
-          "rapm_rows": ["name", "team", "position"]}
+          "rapm_rows": ["name", "team", "position"],
+          "war_rows": ["name", "team", "headshot", "position"],
+          "war_season": []}
 KEY = ["season", "window", "id"]
 
 
@@ -36,7 +38,7 @@ def upserts(table, info, df):
     values = [*info, "gp", "data"]
     columns = ", ".join(f'"{c}"' for c in [*KEY, *values])
     yield (f'CREATE TABLE IF NOT EXISTS {table} (season INTEGER, "window" TEXT, id INTEGER, '
-           f'{", ".join(f"{c} TEXT" for c in info)}, gp INTEGER, data TEXT, '
+           f'{"".join(f"{c} TEXT, " for c in info)}gp INTEGER, data TEXT, '
            'PRIMARY KEY (season, "window", id)) WITHOUT ROWID;')
     update = ", ".join(f"{c} = excluded.{c}" for c in values)
     changed = " OR ".join(f"{c} IS NOT excluded.{c}" for c in values)
