@@ -143,7 +143,7 @@ export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> 
     // a tab with its own strength is opened in it, and leaving it returns to the page's default
     const own = (tabs[tab] as Tab).strength;
     const strength = own ?? ((tabs[state.tab] as Tab).strength ? config.strength : state.strength);
-    const window = own ? "season" : state.window;
+    const window = own && !(tabs[tab] as Tab).anyWindow ? "season" : state.window;
     return `<a class="standings-tab${tab === state.tab ? " active" : ""}" href="${href(state, { tab, strength, window, sort: sortChange.sort, dir: "desc" }, seasons)}">${tabs[tab].label}</a>`;
   }).join("");
   const sides = tabs[state.tab].sided

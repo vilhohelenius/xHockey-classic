@@ -33,6 +33,9 @@ Each player has a card at `/player/<id>`, linked from the Players and Goalies ta
 computes its percentiles, age and weighted WAR into `war_rows`; birth dates are fetched by `download.py`
 into `data/shifts/bios-<year>.json`.
 
+Box WAR (`pipeline/boxwar.py`, experimental) estimates WAR from box score statistics for the season and the
+last 10 and 20 games; it is the "Box WAR" tab of Players and Goalies.
+
 Each team has a card at `/team/<abbrev>`, linked from the Teams table and the Overview cards. Its league and
 division ranks (season and last 10 games) are computed by `pipeline/cards.py` into `team_rows`.
 
@@ -55,6 +58,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python pipeline/aggregate.py 2024 2025 2026   # -> data/d1.sql
 .venv/bin/python tests/test_aggregate.py
 .venv/bin/python tests/test_rapm.py
+.venv/bin/python tests/test_boxwar.py
 .venv/bin/python tests/test_cards.py
 .venv/bin/python tests/test_war.py     # needs data/season from aggregate.py
 .venv/bin/python tests/test_highlights.py

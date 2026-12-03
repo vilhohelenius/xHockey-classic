@@ -21,6 +21,7 @@ import adjust  # noqa: E402
 import d1  # noqa: E402
 import features  # noqa: E402
 import outcomes  # noqa: E402
+import boxwar  # noqa: E402
 import cards  # noqa: E402
 import rapm  # noqa: E402
 import war  # noqa: E402
@@ -612,6 +613,10 @@ def main(years):
     # only the season still being played gains games; keep the CI cache small
     for year in years[:-1]:
         (ROOT / "data" / "season" / f"games-{year}.pkl").unlink(missing_ok=True)
+    for group, model in boxwar.add(results).items():
+        print(f"box WAR {group}: n={model['n']} alpha={model['alpha']} held out R2 {model['r2_war']:.2f} "
+              f"(per 60 {model['r2_rate']:.2f}) MAE {model['mae_war']:.2f} wins")
+        print("  " + " ".join(f"{k}={v:.4f}" for k, v in model["coef"].items()), f"intercept={model['intercept']:.4f}")
     cards = highlights(*results[-1][:3], results[-1][0].attrs["through"], results[-1][5])
     frames = {name: pd.concat(parts, ignore_index=True) for name, parts in zip(d1.TABLES, zip(*results))}
     (ROOT / "data" / "d1.sql").write_text(d1.script(frames, cards))

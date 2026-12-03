@@ -106,6 +106,13 @@ test("team card: ranks, missing values and player links", () => {
   assert.ok(html.includes("<td>–</td>") && !html.includes("NaN") && !html.includes("undefined"));
 });
 
+test("box WAR: every window, all strengths only", () => {
+  const [, , war, per82] = SKATER_TABS.box.columns("for");
+  assert.equal(war.value({ strength: "all", box_war: 1.5, gp: 10 }, "total"), 1.5);
+  assert.equal(per82.value({ strength: "all", box_war: 1, gp: 41 }, "total"), 2);
+  assert.equal(war.value({ strength: "5on5", box_war: 1.5 }, "total"), null);
+});
+
 test("lines are 5on5 season only and default to forward lines", () => {
   const state = parseState(new URLSearchParams("strength=pp&window=l10"), [20262027], LINES);
   assert.deepEqual([state.strength, state.window, state.pos], ["5on5", "season", "F"]);

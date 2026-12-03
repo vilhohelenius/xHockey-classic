@@ -260,3 +260,23 @@ Validation: points, league rank and division rank equal the NHL standings for al
 2025-26 (`api-web.nhle.com/v1/standings`, checked by hand, not in the test suite). All 32 cards for the three
 seasons return 200 without NaN or undefined. Screenshots viewed: 1280 px light and 375 px dark (tables
 scroll sideways at 375 px). A team card reads the season's team rows and about 900 `war_rows`.
+
+## Phase 6: Box WAR (2026-12-03)
+
+Own design; HockeyStats' page could not be read and nothing here claims to match it.
+
+| Decision | Alternatives | Why |
+|---|---|---|
+| Target: total WAR per 60; weighted ridge, alpha by 5 fold GroupKFold by player; F and D apart | one model per component; elastic net | fewest moving parts; components can follow if the tab proves useful |
+| Value computed from a window's sums | per game values summed by `windows()` | the model is linear in counts and ice time, so both give the same number (unit test) |
+| Trained on finished seasons only | refit daily with the current season | past rows never change (no daily D1 rewrites); the current season is out of sample |
+| No faceoffs for defensemen | all inputs for both | they hardly take any, and the coefficient came out as noise (0.29 per faceoff won) |
+| Goalies: the WAR formula on the window's GSAx with that season's replacement level | a goalie model | nothing to learn: goalie WAR is already a formula of GSAx |
+| Separate tab, marked experimental | columns on the WAR tab | the WAR tab is season only; Box WAR has windows. Defense is seen poorly |
+
+Validation (held out by player, in season WAR): forwards n=933, R² 0.81, MAE 0.38 wins; defensemen n=508,
+R² 0.55, MAE 0.49 wins. R² per 60: 0.76 and 0.49. Predicting WAR without the shooting component: R² 0.59 and
+0.44, so a large part of the headline figure is finishing, which the inputs contain directly. Goalie Box WAR
+equals goalie WAR on the season window. Coefficients are printed by every `aggregate.py` run; they include
+negative ones for individual xG and shots that offset goals (correlated inputs), so single coefficients
+should not be read as the value of an action.
