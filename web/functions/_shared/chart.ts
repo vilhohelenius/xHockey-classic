@@ -50,9 +50,9 @@ export function chartPoints(rows: Row[], state: ChartState, skaters: boolean): P
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
 
-function plot(points: Point[], state: ChartState, season: number, team?: string): string {
+export function plot(points: Point[], state: ChartState, season: number, team?: string, H = 340): string {
   if (!points.length) return `<p class="empty-note">No data with these filters.</p>`;
-  const W = 360, H = 340, left = 30, bottom = 32, top = 8, right = 8;
+  const W = 360, left = 30, bottom = 32, top = 8, right = 8;
   const range = (key: "x" | "y") => {
     const values = points.map((p) => p[key]), lo = Math.min(...values), hi = Math.max(...values), pad = (hi - lo || 1) * 0.09;
     return [lo - pad, hi + pad];

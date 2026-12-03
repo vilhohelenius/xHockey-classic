@@ -355,3 +355,12 @@ value (longer is better, also for goals against); the star marks the best. Every
 - Per 60. Dashed lines are the ice time weighted average of the points shown. Score and venue adjustment exists
   only for teams, at 5on5, for xG and attempts. No playoffs or date range: the data has neither.
 - Skater ice time limit: 100 min (20 on special teams) for the season, none for L10/L20.
+
+## Overview dashboard (2026-12-04)
+- Replaces the card grid: four headline tiles, tabbed leader lists, hot and cold shooters, team finishing, risers
+  and fallers, playoff race, a half height for-and-against chart and a "More" row. Tabs are radio buttons, no JS.
+- The lists stay computed in `pipeline/highlights.py`. The page also reads that season's 32 standings and 32
+  forecast rows (chart, finishing table, playoff race), so no schema change beyond `highlights`, which each sync
+  recreates (new column `headshot`).
+- Every "Full list" link opens its table sorted by the listed number. New columns for that: team PTS, GF%-xGF%,
+  PDO and G-xGF, goalie Reb +/-.
