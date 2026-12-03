@@ -115,6 +115,7 @@ def season(skaters, goalies, teams, ratings, previous=None):
         s[component] = (s[component] - repl * s[toi]) / per_win
         war_columns.append(component)
     s["war"] = s[war_columns].sum(axis=1)
+    s["role_rank"] = s.rank_ev  # even strength ice time rank within team and position group
     ev = ratings[ratings.strength == "ev"].set_index("id").reindex(s.index)
     s["rapm_off"], s["rapm_def"] = ev.off, -ev["def"]  # per 60; positive is good for both
     g["gaa_gsax"] = g.gsax
@@ -123,7 +124,7 @@ def season(skaters, goalies, teams, ratings, previous=None):
 
     keep = ["name", "team", "headshot", "position", "gp", "toi"]  # the group is D, G or else F
     rows = pd.concat([
-        s[keep + ["toi_ev", "toi_pp", "toi_pk", "war", *war_columns, "rapm_off", "rapm_def",
+        s[keep + ["toi_ev", "toi_pp", "toi_pk", "war", *war_columns, "rapm_off", "rapm_def", "role_rank",
            *(f"gaa_{c}" for c in COMPONENTS)]],
         g[keep + ["war", "gsax", "gaa_gsax"]]])
     rows = rows.rename_axis("id").reset_index()

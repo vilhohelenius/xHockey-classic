@@ -21,6 +21,7 @@ import adjust  # noqa: E402
 import d1  # noqa: E402
 import features  # noqa: E402
 import outcomes  # noqa: E402
+import cards  # noqa: E402
 import rapm  # noqa: E402
 import war  # noqa: E402
 from highlights import highlights  # noqa: E402
@@ -498,6 +499,15 @@ def season_rapm(stints, infos, previous):
     return out
 
 
+def bios_file(year):
+    return ROOT / "data" / "shifts" / f"bios-{year}.json"  # written by download.py
+
+
+def birth_dates(year):
+    path = bios_file(year)
+    return {int(i): d for i, d in json.loads(path.read_text()).items()} if path.exists() else {}
+
+
 def season_tables(year, paths, previous=None):
     team_games, goalie_games, skater_games, stints, infos = game_results(year, paths)
     dates, abbrev, players, last_team, units, surnames = {}, {}, {}, {}, {}, {}
@@ -534,8 +544,11 @@ def season_tables(year, paths, previous=None):
     ratings.insert(0, "position", ratings.id.map(lambda i: players[i][2]))
     ratings.insert(0, "team", ratings.id.map(lambda i: abbrev[last_team[i][1]]))
     ratings.insert(0, "name", ratings.id.map(lambda i: players[i][0]))
-    wins, coefficients, history = war.season(skaters, goalies, teams, ratings,
-                                             previous.attrs["war"] if previous is not None else None)
+    before = previous.attrs["war"] if previous is not None else []
+    wins, coefficients, history = war.season(skaters, goalies, teams, ratings, before)
+    history[-1]["wins"] = {r.id: (r.war, r.gp) for r in wins.itertuples()}
+    wins = cards.player(wins, skaters[skaters.window == "season"], [h["wins"] for h in reversed(before)],
+                        birth_dates(year), year)
     ratings.attrs["war"] = history  # carried to the next season with the ratings
     coefficients["lambda_ev"], coefficients["lambda_pp"] = (ratings.attrs["lambdas"][m][1] for m in rapm.MODELS)
     totals = war.team_war(wins)
@@ -557,8 +570,9 @@ def stamp(path):
 def fingerprint(paths):
     """Changes when a season's result can change: the calculating code, the models or its game files."""
     h = hashlib.sha1()
-    code = [ROOT / "requirements.txt", *(ROOT / "pipeline" / f for f in ("aggregate.py", "onice.py", "rapm.py", "war.py"))]
-    for file in code + sorted(f for f in (ROOT / "xg").iterdir() if f.is_file()):
+    code = [ROOT / "requirements.txt", *(ROOT / "pipeline" / f for f in ("aggregate.py", "onice.py", "rapm.py", "war.py", "cards.py"))]
+    bios = [f for f in (bios_file(p.name[:4]) for p in paths[:1]) if f.exists()]
+    for file in code + bios + sorted(f for f in (ROOT / "xg").iterdir() if f.is_file()):
         h.update(file.read_bytes())
     for p in paths:
         h.update(f"{p.name} {stamp(p)};".encode())

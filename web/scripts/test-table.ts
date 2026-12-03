@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { playerCard } from "../functions/_shared/playerCard.ts";
 import { GOALIE_TABS, SKATER_TABS, TEAM_TABS } from "../functions/_shared/stats.ts";
 import { formatValue, GOALIES, href, matches, LINES, SKATERS, parseState, shortName, sortRows } from "../functions/_shared/table.ts";
 
@@ -84,6 +85,17 @@ test("WAR columns show only for rated rows at all strengths", () => {
   const state = parseState(new URLSearchParams("tab=war"), seasons); // Teams default to 5on5 elsewhere
   assert.deepEqual([state.strength, state.sort, href(state, {}, seasons)], ["all", "war", "?tab=war"]);
   assert.deepEqual(parseState(new URLSearchParams(href(state, { strength: "5on5" }, seasons)), seasons).strength, "5on5");
+});
+
+test("player card: skater, goalie and missing values", () => {
+  const skater = { season: 20262027, name: "A <b>", team: "AAA", position: "C", gp: 10, war: 1, toi_pp: 0, toi_pk: 900, role_rank: 2, cmp_n: 300, pct_war: 90, war3: 4 };
+  const html = playerCard([skater], 20262027);
+  assert.ok(html.includes("A &#60;b&#62;") && html.includes("1st line") && html.includes("age –") && html.includes(">NA<"));
+  assert.ok(!html.includes("<b>A") && !html.includes("NaN") && !html.includes("undefined"));
+  const thin = playerCard([{ season: 20262027, name: "B", team: "AAA", position: "D", gp: 1 }], 1);
+  assert.ok(thin.includes("Too few players") && !thin.includes("NaN") && !thin.includes("undefined"));
+  const goalie = playerCard([{ season: 20262027, name: "G", team: "AAA", position: "G", gp: 5 }], 20262027, { gp: 5, sog: 100, goals: 8, toi: 3600 });
+  assert.ok(goalie.includes("92.0") && goalie.includes("By danger") && !goalie.includes("NaN"));
 });
 
 test("lines are 5on5 season only and default to forward lines", () => {
