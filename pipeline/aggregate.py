@@ -551,6 +551,7 @@ def season_tables(year, paths, previous=None):
                         birth_dates(year), year)
     ratings.attrs["war"] = history  # carried to the next season with the ratings
     coefficients["lambda_ev"], coefficients["lambda_pp"] = (ratings.attrs["lambdas"][m][1] for m in rapm.MODELS)
+    teams = cards.team(teams, goalie_games, infos, WINDOWS)
     totals = war.team_war(wins)
     whole = (teams.window == "season") & (teams.strength == "all")
     for column in totals:

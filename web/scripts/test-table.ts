@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { teamCard } from "../functions/_shared/teamCard.ts";
 import { playerCard } from "../functions/_shared/playerCard.ts";
 import { GOALIE_TABS, SKATER_TABS, TEAM_TABS } from "../functions/_shared/stats.ts";
 import { formatValue, GOALIES, href, matches, LINES, SKATERS, parseState, shortName, sortRows } from "../functions/_shared/table.ts";
@@ -96,6 +97,13 @@ test("player card: skater, goalie and missing values", () => {
   assert.ok(thin.includes("Too few players") && !thin.includes("NaN") && !thin.includes("undefined"));
   const goalie = playerCard([{ season: 20262027, name: "G", team: "AAA", position: "G", gp: 5 }], 20262027, { gp: 5, sog: 100, goals: 8, toi: 3600 });
   assert.ok(goalie.includes("92.0") && goalie.includes("By danger") && !goalie.includes("NaN"));
+});
+
+test("team card: ranks, missing values and player links", () => {
+  const season = { gp: 10, pts: 12, r_ptspct: 3, c_ptspct: 60, d_ptspct: 1, war: 5 };
+  const html = teamCard("AAA", 20262027, [20262027], season, undefined, [{ id: 7, name: "<x>", position: "C", gp: 3, war: 1 }]);
+  assert.ok(html.includes('href="/player/7?season=20262027"') && html.includes("&#60;x&#62;") && html.includes("rank-high"));
+  assert.ok(html.includes("<td>–</td>") && !html.includes("NaN") && !html.includes("undefined"));
 });
 
 test("lines are 5on5 season only and default to forward lines", () => {

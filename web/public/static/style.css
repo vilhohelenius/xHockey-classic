@@ -439,7 +439,7 @@ a.brand, a.topbar-title { color: inherit; text-decoration: none; }
 .filter-note { color: var(--muted); font-size: 0.9rem; align-self: center; }
 
 /* Player and team cards */
-main > .stat-card { margin-bottom: 14px; }
+main > .stat-card, .team-card > .stat-card { margin-bottom: 14px; }
 .player-head { display: flex; align-items: center; gap: 14px; }
 .player-head img { border-radius: 50%; background: var(--card-bg); border: 2px solid var(--team); }
 .player-head h1 { margin: 0; font-family: var(--font-display); font-size: 2.2rem; line-height: 1; }
@@ -469,3 +469,8 @@ main > .stat-card { margin-bottom: 14px; }
 .card-table th:first-child { position: sticky; left: 0; text-align: left; }
 .team-cell a { text-decoration: none; }
 .team-cell a:hover { color: var(--accent); }
+.hl-who a, .card-table td a { text-decoration: none; }
+.card-table td:first-of-type { text-align: right; }
+.rank { display: inline-block; min-width: 2.2em; padding: 1px 4px; border: 1px solid var(--border); font-weight: 600; }
+.rank-high { background: var(--accent); color: var(--on-accent); }
+.rank-low { border-style: dashed; color: var(--muted); }

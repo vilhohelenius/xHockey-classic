@@ -33,6 +33,9 @@ Each player has a card at `/player/<id>`, linked from the Players and Goalies ta
 computes its percentiles, age and weighted WAR into `war_rows`; birth dates are fetched by `download.py`
 into `data/shifts/bios-<year>.json`.
 
+Each team has a card at `/team/<abbrev>`, linked from the Teams table and the Overview cards. Its league and
+division ranks (season and last 10 games) are computed by `pipeline/cards.py` into `team_rows`.
+
 The models in `xg/` are copied unchanged from xGoalBoost (see `xg/SOURCE.md`).
 
 ## Validation

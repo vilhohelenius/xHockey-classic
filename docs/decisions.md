@@ -243,3 +243,20 @@ Validation: unit test for peer group, range, monotonicity (`tests/test_cards.py`
 light and dark; not every combination for every player). Peer groups this season: 346 forwards, 197
 defensemen. No missing ages in the current season after the paging fix. No added D1 rows; the rows
 written daily are the same current-season `war_rows` as before.
+
+## Phase 5: team cards (2026-12-03)
+
+| Decision | Alternatives | Why |
+|---|---|---|
+| Card values (`c_*`), ranks (`r_*`, `d_*`) and `pts` are extra values in the all strengths part of `team_rows` | a new table | same rows, which change daily anyway; no added D1 row writes |
+| For and against are ranked per 60 minutes | totals | totals depend on games played. The same numbers are in the Teams table's per 60 view |
+| Points rank: points percentage, then regulation wins, regulation + overtime wins, wins | full NHL tie break rules | matches the NHL's league and division order for 2024-25 and 2025-26. ponytail: head to head and goal differential are not applied |
+| Goaltending = sum of xGA minus goals allowed over the games each goalie dressed for the team | latest team of each goalie; team xGA minus GA | exact for traded goalies; same empty net and shootout exclusions as GSAx |
+| Last 10 is the comparison to the season | last 20 | as the spec says |
+| Division lists are repeated in `cards.py` | generate one from the other | 4 lines; a test compares them with `divisions.ts` |
+| Rank colour: top 10 filled, bottom 10 dashed, number always shown | red and green scale | readable without colour |
+
+Validation: points, league rank and division rank equal the NHL standings for all 32 teams in 2024-25 and
+2025-26 (`api-web.nhle.com/v1/standings`, checked by hand, not in the test suite). All 32 cards for the three
+seasons return 200 without NaN or undefined. Screenshots viewed: 1280 px light and 375 px dark (tables
+scroll sideways at 375 px). A team card reads the season's team rows and about 900 `war_rows`.
