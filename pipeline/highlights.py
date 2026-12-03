@@ -26,7 +26,7 @@ def highlights(teams, goalies, skaters, through, war=None):
         for position, (key, value) in enumerate(values.items()):
             r = source.loc[key]
             rows.append({"section": section, "card": order, "position": position, "title": title, "description": description,
-                         "link": link, "team": r.get("abbrev", r.get("team")), "name": r.get("name", r.get("abbrev")),
+                         "link": link, "team": r.get("abbrev", r.get("team")), "player": int(key) if "name" in source.columns else 0, "name": r.get("name", r.get("abbrev")),
                          "value": text.format(value), "detail": detail(key, r), "through": through})
 
     every, five = pick(teams, "season", "all"), pick(teams, "season", "5on5")

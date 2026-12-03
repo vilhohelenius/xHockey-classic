@@ -314,6 +314,19 @@ const TEAM_WAR: Column[] = [
 
 const WAR_TAB = { label: "WAR", sided: false, sort: "war", strength: "all", note: "WAR covers the whole season at all strengths." };
 
+// Box WAR exists for every window, so for the last 10 and 20 games too, but only at all strengths.
+const BOX_HELP = "An estimate of WAR from box score statistics, without on-ice numbers. Experimental. All strengths only. See the methodology page.";
+const boxed = (key: string, label: string, value: (r: Row) => number): Column =>
+  ({ key, label, help: BOX_HELP, format: "rate", value: (r) => (r.strength === "all" ? value(r) : null) });
+const BOX_WAR: Column[] = [
+  GP, TOI,
+  boxed("box_war", "Box WAR", (r) => n(r, "box_war")),
+  boxed("box_war82", "Box WAR/82", (r) => (n(r, "gp") ? (82 * n(r, "box_war")) / n(r, "gp") : 0)),
+];
+const BOX_TAB = { label: "Box WAR", sided: false, sort: "box_war", strength: "all", anyWindow: true, columns: (_: Side) => BOX_WAR };
+const SKATER_BOX_NOTE = "Experimental: WAR estimated from box score statistics. It sees defence poorly, especially for defensemen.";
+const GOALIE_BOX_NOTE = "For goalies this is the WAR formula applied to the goals saved above expected in the chosen games.";
+
 export const SKATER_TABS = {
   overview: { label: "Overview", sided: false, sort: "points", columns: (_: Side) => SKATER_OVERVIEW },
   shooting: { label: "Shooting", sided: false, sort: "attempts", columns: (_: Side) => SKATER_SHOOTING },
@@ -321,6 +334,7 @@ export const SKATER_TABS = {
   impact: { label: "Impact & usage", sided: false, sort: "rel_xg", columns: (_: Side) => SKATER_IMPACT },
   other: { label: "Other", sided: false, sort: "hits", columns: (_: Side) => SKATER_OTHER },
   war: { ...WAR_TAB, extra: "war_rows", columns: (_: Side) => SKATER_WAR },
+  box: { ...BOX_TAB, note: SKATER_BOX_NOTE },
 };
 
 const LINE_OVERVIEW: Column[] = [
@@ -344,6 +358,7 @@ export const GOALIE_TABS = {
   danger: { label: "Danger", sided: false, sort: "high_gsax", columns: (_: Side) => GOALIE_DANGER },
   rebounds: { label: "Rebounds & freeze", sided: false, sort: "froze", columns: (_: Side) => REBOUNDS },
   war: { ...WAR_TAB, extra: "war_rows", columns: (_: Side) => GOALIE_WAR },
+  box: { ...BOX_TAB, note: GOALIE_BOX_NOTE },
 };
 
 export const TEAM_TABS = {
@@ -363,4 +378,5 @@ export interface Tab {
   strength?: string; // the tab's default strength, when not the page's
   extra?: string; // a table of season values joined to the rows by id
   note?: string;
+  anyWindow?: boolean; // opening the tab keeps the chosen window
 }

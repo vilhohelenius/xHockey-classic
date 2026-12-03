@@ -13,6 +13,7 @@ interface Highlight {
   name: string;
   value: string;
   detail: string;
+  player?: number;
   through: string;
 }
 
@@ -22,7 +23,7 @@ export const onRequestGet: PagesFunction<{ DB: D1Database }> = async ({ request,
     const entries = rows.filter((r) => r.card === card);
     const { title, description, link } = entries[0];
     const items = entries.map((r) => `<li style="--team:${teamColor(r.team)}"><a href="/team/${escapeHtml(r.team)}" aria-label="${escapeHtml(r.team)} team card">${logo(escapeHtml(r.team), 30)}</a>
-      <span class="hl-who"><b>${r.name === r.team ? `<a href="/team/${escapeHtml(r.team)}">${escapeHtml(r.name)}</a>` : escapeHtml(r.name)}</b><small>${escapeHtml(r.detail)}</small></span>
+      <span class="hl-who"><b>${r.name === r.team ? `<a href="/team/${escapeHtml(r.team)}">${escapeHtml(r.name)}</a>` : r.player ? `<a href="/player/${Number(r.player)}">${escapeHtml(r.name)}</a>` : escapeHtml(r.name)}</b><small>${escapeHtml(r.detail)}</small></span>
       <span class="hl-value">${escapeHtml(r.value)}</span></li>`);
     return `<section class="stat-card hl-card"><h3><a href="${escapeHtml(link)}">${escapeHtml(title)}</a></h3><p>${escapeHtml(description)}</p><ol>${items.join("")}</ol></section>`;
   };

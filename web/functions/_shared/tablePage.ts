@@ -22,6 +22,17 @@ export const logo = (abbrev: string, size: number) =>
 export const playerName = (name: string) =>
   `<span class="name-full">${escapeHtml(name)}</span><span class="name-short" aria-hidden="true">${escapeHtml(shortName(name))}</span>`;
 
+/** A unit's players as card links: surnames in a row, on narrow screens "C. McDavid" one under another. */
+export function lineNames(row: Row): string {
+  const players = row.players ? String(row.players).split("|") : [];
+  const surnames = String(row.name).split(" – ");
+  if (!players.length) return `<span>${escapeHtml(String(row.name))}</span>`;
+  return `<span class="line-names">${players.map((p, i) => {
+    const [id, full] = p.split(":");
+    return `<a href="/player/${Number(id)}"><span class="name-full">${escapeHtml(surnames[i] ?? full)}</span><span class="name-short" aria-hidden="true">${escapeHtml(shortName(full))}</span></a>`;
+  }).join(`<span class="line-sep"> – </span>`)}</span>`;
+}
+
 const option = (value: string | number, label: string, selected: boolean) =>
   `<option value="${value}"${selected ? " selected" : ""}>${label}</option>`;
 
@@ -143,7 +154,7 @@ export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> 
     // a tab with its own strength is opened in it, and leaving it returns to the page's default
     const own = (tabs[tab] as Tab).strength;
     const strength = own ?? ((tabs[state.tab] as Tab).strength ? config.strength : state.strength);
-    const window = own ? "season" : state.window;
+    const window = own && !(tabs[tab] as Tab).anyWindow ? "season" : state.window;
     return `<a class="standings-tab${tab === state.tab ? " active" : ""}" href="${href(state, { tab, strength, window, sort: sortChange.sort, dir: "desc" }, seasons)}">${tabs[tab].label}</a>`;
   }).join("");
   const sides = tabs[state.tab].sided

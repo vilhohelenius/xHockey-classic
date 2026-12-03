@@ -14,6 +14,13 @@ export const onRequestGet: PagesFunction = ({ request }) =>
       "Shooting: goals minus the player's own expected goals, separately at even strength, power play and short handed.",
       "Goalies: expected goals against minus goals allowed.",
     ])}<p>Replacement level is what the players low in their team's ice time order do (for example forwards below the 13th and defensemen below the 7th at even strength; goalies third or lower by games), pooled over up to three seasons. Goals become wins with a Pythagorean exponent of 2.022: one win costs 4g/2.022 goals, where g is goals per team and game without empty net goals and shootouts.</p>`)}
+    ${section("Box WAR (experimental)", list([
+      "WAR per 60 estimated by ridge regression from box score statistics: goals, assists, shots, individual xG, blocks, hits, takeaways, giveaways, penalties taken and drawn, faceoffs (forwards) and ice time shares by strength. No on-ice statistics.",
+      "Forwards and defensemen have separate models, trained on finished seasons on players with at least 200 minutes. It exists for the last 10 and 20 games, where WAR does not.",
+      "Held out by player, it explains 81 % of the variation in season WAR for forwards (mean error 0.38 wins) and 55 % for defensemen (0.49 wins). Much of that is finishing, which is itself a box score number; without it the shares are 59 % and 44 %.",
+      "Goalie Box WAR is the goalie WAR formula applied to the chosen games.",
+      "This is this site's own design and not comparable to other sites' Box WAR.",
+    ]))}
     ${section("Limits", list([
       "The prior chain is only three seasons long, and the first season has no prior.",
       "The expected goal models were trained on the seasons shown, so those numbers look somewhat better than they would out of sample.",
