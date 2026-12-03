@@ -182,5 +182,5 @@ test("chart: whitelisted filters, rates per 60 and the ice time limit", () => {
   const points = chartPoints(rows, chartState(new URLSearchParams()), true);
   assert.deepEqual(points.map((p) => [p.id, p.x, p.y]), [["1", 2, 3]]);
   const html = chartSection({ action: "/team/CAR", hidden: {}, state: chartState(new URLSearchParams()), points, season: 20262027, team: "CAR" });
-  assert.ok(html.includes("60:00 a game") && !html.includes("<b>"));
+  assert.ok(html.includes("Ice time a game: 60:00") && html.includes('data-href="/player/1?season=20262027"') && !html.includes('data-name="<b>'));
 });

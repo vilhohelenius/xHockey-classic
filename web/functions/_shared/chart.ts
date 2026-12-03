@@ -50,7 +50,7 @@ export function chartPoints(rows: Row[], state: ChartState, skaters: boolean): P
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
 
-function plot(points: Point[], state: ChartState, team?: string): string {
+function plot(points: Point[], state: ChartState, season: number, team?: string): string {
   if (!points.length) return `<p class="empty-note">No data with these filters.</p>`;
   const W = 360, H = 340, left = 30, bottom = 32, top = 8, right = 8;
   const range = (key: "x" | "y") => {
@@ -74,15 +74,18 @@ function plot(points: Point[], state: ChartState, team?: string): string {
       ? `<circle class="ch-face" cx="${x}" cy="${y}" r="${size / 2}" stroke="${teamColor(team)}"/><image href="${escapeHtml(p.image)}" ${at} style="clip-path:circle(50%)"/>`
       : ["light", "dark"].map((theme) => `<image class="sc-logo-${theme}" href="https://assets.nhle.com/logos/nhl/svg/${p.id}_${theme}.svg" ${at}/>`).join("");
     const share = p.x + p.y ? `${((p.y / (p.x + p.y)) * 100).toFixed(1)}%` : "–";
-    const info = `${p.name}: ${p.y.toFixed(2)} for, ${p.x.toFixed(2)} against per 60, share ${share}, ${clock(p.toi / p.gp)} a game`;
-    return `<g class="ch-point${state.hl && !on ? " ch-faded" : ""}" data-info="${escapeHtml(info)}">${picture}<title>${escapeHtml(info)}</title></g>`;
+    const name = team ? p.name : TEAM_NAMES[p.id] ?? p.id;
+    const stats = [["For per 60", p.y.toFixed(2)], ["Against per 60", p.x.toFixed(2)], ["Share", share], ["Ice time a game", clock(p.toi / p.gp)]];
+    const href = `/${team ? "player" : "team"}/${encodeURIComponent(p.id)}?season=${season}`;
+    return `<g class="ch-point${state.hl && !on ? " ch-faded" : ""}" tabindex="0" role="button" data-name="${escapeHtml(name)}" data-stats="${stats.map((s) => s.join(": ")).join("|")}" data-href="${href}"><circle class="ch-ring" cx="${x}" cy="${y}" r="${size / 2 + 3}"/>${picture}<title>${escapeHtml(`${name}: ${stats.map((s) => s.join(" ")).join(", ")}`)}</title></g>`;
   }).join("");
-  return `<svg class="ch-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="${METRIC[state.metric]} for and against per 60">${grid}
+  return `<div class="ch-wrap"><svg class="ch-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="${METRIC[state.metric]} for and against per 60">${grid}
     <path class="ch-mean" d="M${sx(mean("x"))} ${top}V${H - bottom}M${left} ${sy(mean("y"))}H${W - right}"/>
     <text x="${W - right}" y="${top + 8}" text-anchor="end">Better both ways</text><text x="${left + 3}" y="${H - bottom - 4}">Worse both ways</text>
     <text x="${(W + left) / 2}" y="${H - 4}" text-anchor="middle">Against per 60 (fewer to the right)</text>
     <text transform="translate(8 ${(H - bottom) / 2}) rotate(-90)" text-anchor="middle">For per 60</text>${dots}</svg>
-    <p class="card-note ch-info" aria-live="polite">Tap a point for its numbers. Dashed lines: average of the points shown.</p>`;
+    <div class="ch-box" role="status" hidden><button type="button" class="ch-close" aria-label="Close">×</button><b></b><ul></ul><a class="filter-btn">${team ? "Player" : "Team"} page</a></div></div>
+    <p class="card-note">Tap a point for its numbers. Dashed lines: average of the points shown.</p>`;
 }
 
 const select = (name: string, label: string, options: [string | number, string][], current: string | number) =>
@@ -106,6 +109,6 @@ export function chartSection(opts: { action: string; hidden: Record<string, stri
       ${select("hl", "Highlight", [["", "None"], ...names], state.hl)}
       <button class="filter-btn chart-apply">Apply</button>
     </form>
-    ${plot(points, state, team)}
+    ${plot(points, state, opts.season, team)}
   </section>`;
 }

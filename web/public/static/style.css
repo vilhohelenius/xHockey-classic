@@ -637,3 +637,14 @@ main > .stat-card, .team-card > .stat-card { margin-bottom: 14px; }
 .ch-face { fill: #dfe3ea; stroke-width: 1.5; }
 .ch-point { cursor: pointer; }
 .ch-faded { opacity: 0.3; }
+.ch-wrap { position: relative; max-width: 640px; margin: 0 auto; }
+.ch-ring { fill: none; stroke: none; }
+.ch-picked .ch-point:not(.ch-on) { opacity: 0.35; }
+.ch-on .ch-ring, .ch-point:focus-visible .ch-ring { stroke: var(--text); stroke-width: 2.5; }
+.ch-point:focus { outline: none; }
+.ch-box { position: absolute; width: max-content; max-width: 220px; padding: 8px 10px; font-size: 0.8rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); }
+.ch-box[hidden] { display: none; }
+.ch-box b { display: block; margin-right: 24px; }
+.ch-box ul { list-style: none; margin: 4px 0 8px; padding: 0; }
+.ch-box a { display: inline-block; text-decoration: none; }
+.ch-close { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; }
