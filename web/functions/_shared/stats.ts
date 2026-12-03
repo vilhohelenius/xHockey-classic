@@ -275,12 +275,52 @@ const SKATER_IMPACT: Column[] = [
   share("ozs_pct", "OZS%", "Offensive zone starts as a share of offensive and defensive zone starts.", "zs_o", "zs_d"),
 ];
 
+// Wins above replacement. Whole season and all strengths only: elsewhere the row is not rated.
+const WAR_NOTE = " Whole season and All strengths only. See the methodology page.";
+function rated(key: string, label: string, help: string, value = (r: Row) => n(r, key)): Column {
+  return { key, label, help: help + WAR_NOTE, format: "rate", value: (r) => (r.strength === "all" && r.rated ? value(r) : null) };
+}
+const WAR = rated("war", "WAR", "Wins above replacement: the wins a player adds over a replacement level player, estimated by this site's model.");
+const WAR82 = rated("war82", "WAR/82", "WAR scaled to 82 games played. Unstable after few games.", (r) => (n(r, "gp") ? (82 * n(r, "war")) / n(r, "gp") : 0));
+const PARTS = [
+  ["ev_off", "EV Off", "Wins from even strength offence (RAPM times ice time)."],
+  ["ev_def", "EV Def", "Wins from even strength defence (RAPM times ice time)."],
+  ["pp_off", "PP", "Wins from power play offence."],
+  ["pk_def", "PK", "Wins from penalty kill defence. The least repeatable part."],
+  ["pen", "Pen", "Wins from penalties drawn minus taken, against the position's average."],
+  ["shoot", "Shooting", "Wins from scoring above individual expected goals."],
+] as const;
+
+const SKATER_WAR: Column[] = [
+  GP, TOI, WAR, WAR82,
+  ...PARTS.map(([key, label, help]) => rated(key, label, help)),
+  rated("rapm_off", "RAPM Off", "Regularized adjusted plus-minus: the player's effect on the team's expected goals per 60 at even strength, adjusted for teammates, opponents and context."),
+  rated("rapm_def", "RAPM Def", "The player's effect on expected goals against per 60 at even strength, sign flipped so that positive is better."),
+];
+
+const GOALIE_WAR: Column[] = [
+  GP, TOI, WAR, WAR82,
+  rated("gaa_gsax", "Goals vs avg", "Goals saved above expected (xGA minus goals allowed), the input of goalie WAR."),
+];
+
+const TEAM_WAR: Column[] = [
+  GP,
+  rated("war", "WAR", "Sum of the WAR of the team's players. A traded player counts for the latest team."),
+  rated("war_f", "Forwards", "WAR of the forwards."),
+  rated("war_d", "Defense", "WAR of the defensemen."),
+  rated("war_g", "Goalies", "WAR of the goalies."),
+  ...PARTS.map(([key, label, help]) => rated(`war_${key}`, label, `${help} Skaters of the team.`)),
+];
+
+const WAR_TAB = { label: "WAR", sided: false, sort: "war", strength: "all", note: "WAR covers the whole season at all strengths." };
+
 export const SKATER_TABS = {
   overview: { label: "Overview", sided: false, sort: "points", columns: (_: Side) => SKATER_OVERVIEW },
   shooting: { label: "Shooting", sided: false, sort: "attempts", columns: (_: Side) => SKATER_SHOOTING },
   onice: { label: "On-ice", sided: false, sort: "on_xgf_pct", columns: (_: Side) => SKATER_ONICE },
   impact: { label: "Impact & usage", sided: false, sort: "rel_xg", columns: (_: Side) => SKATER_IMPACT },
   other: { label: "Other", sided: false, sort: "hits", columns: (_: Side) => SKATER_OTHER },
+  war: { ...WAR_TAB, extra: "war_rows", columns: (_: Side) => SKATER_WAR },
 };
 
 const LINE_OVERVIEW: Column[] = [
@@ -303,6 +343,7 @@ export const GOALIE_TABS = {
   overview: { label: "Overview", sided: false, sort: "gsax", columns: (_: Side) => GOALIE_OVERVIEW },
   danger: { label: "Danger", sided: false, sort: "high_gsax", columns: (_: Side) => GOALIE_DANGER },
   rebounds: { label: "Rebounds & freeze", sided: false, sort: "froze", columns: (_: Side) => REBOUNDS },
+  war: { ...WAR_TAB, extra: "war_rows", columns: (_: Side) => GOALIE_WAR },
 };
 
 export const TEAM_TABS = {
@@ -311,6 +352,7 @@ export const TEAM_TABS = {
   shooting: { label: "Shooting", sided: false, sort: "attempts_for", columns: (_: Side) => SHOOTING },
   outcomes: { label: "Outcomes", sided: true, sort: "created_xg", columns: outcomes },
   other: { label: "Other", sided: false, sort: "fo_pct", columns: (_: Side) => OTHER },
+  war: { ...WAR_TAB, columns: (_: Side) => TEAM_WAR },
 };
 
 export interface Tab {
@@ -318,4 +360,7 @@ export interface Tab {
   sided: boolean;
   sort: string;
   columns: (side: Side) => Column[];
+  strength?: string; // the tab's default strength, when not the page's
+  extra?: string; // a table of season values joined to the rows by id
+  note?: string;
 }

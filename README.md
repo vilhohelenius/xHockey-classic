@@ -24,10 +24,10 @@ A game's shift chart is used only if every player's ice time matches the boxscor
 within 5 seconds: first the API's chart, else NHL's HTML report.
 
 RAPM (`pipeline/rapm.py`) estimates each skater's effect on expected goals per 60 by ridge regression over
-stints, at even strength, on the power play and on the penalty kill, into `rapm_rows` (not shown on the site
-yet).
+stints, at even strength, on the power play and on the penalty kill, into `rapm_rows`.
 WAR (`pipeline/war.py`) turns those ratings, penalties, finishing and goaltending into wins above
-replacement (`war_rows`; the season's coefficients are in `war_season`). See `docs/decisions.md`.
+replacement (`war_rows`; the season's coefficients are in `war_season`). The site shows them on the WAR tabs
+of Players, Goalies and Teams, in Overview cards and explains them at `/methodology`. See `docs/decisions.md`.
 
 The models in `xg/` are copied unchanged from xGoalBoost (see `xg/SOURCE.md`).
 

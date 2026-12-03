@@ -1,7 +1,7 @@
 // The filterable stat table page shared by Teams, Players and Goalies.
 import { CONFERENCES } from "./divisions.ts";
 import { escapeHtml, page } from "./layout.ts";
-import type { Row, Side } from "./stats.ts";
+import type { Row, Side, Tab } from "./stats.ts";
 import { formatValue, href, matches, parseState, seasonLabel, shortName, sortRows, STRENGTHS, VIEWS, WINDOWS, type Spec, type State } from "./table.ts";
 import { teamColor } from "./teamColors.ts";
 
@@ -48,7 +48,7 @@ function teamList(picked: string[], abbrevs: string[]): string {
 
 function filters(config: TablePage, state: State, seasons: number[], abbrevs: string[], defaultGp: number): string {
   const columns = config.tabs[state.tab].columns(state.side);
-  const active = [state.strength !== config.strength, state.window !== "season", state.view !== "total", state.season !== seasons[0], state.teams.length > 0, state.pos !== parseState(new URLSearchParams(), seasons, config).pos, state.q !== "", state.mingp !== null].filter(Boolean).length;
+  const active = [state.strength !== (config.tabs[state.tab].strength ?? config.strength), state.window !== "season", state.view !== "total", state.season !== seasons[0], state.teams.length > 0, state.pos !== parseState(new URLSearchParams(), seasons, config).pos, state.q !== "", state.mingp !== null].filter(Boolean).length;
   return `
   <details class="filter-panel">
     <summary class="filter-btn">Filters and sorting${active ? ` (${active})` : ""}</summary>
@@ -115,6 +115,18 @@ export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> 
   const stored = (await env.DB.prepare(`SELECT *, json_extract(data, '$."' || ?3 || '"') AS stats FROM ${config.table} WHERE season = ?1 AND "window" = ?2`)
     .bind(state.season, state.window, state.strength).all<Row>()).results;
   const all: Row[] = stored.map(({ data, stats, ...row }) => ({ ...row, ...JSON.parse(String(stats ?? "{}")), strength: state.strength }));
+  // WAR: team values are already in team_rows; players and goalies get theirs from war_rows.
+  const { extra, note } = tabs[state.tab] as Tab;
+  if (state.tab === "war" && state.window === "season" && state.strength === "all") {
+    const values = extra
+      ? new Map((await env.DB.prepare(`SELECT id, json_extract(data, '$.all') AS stats FROM ${extra} WHERE season = ? AND "window" = 'season'`)
+          .bind(state.season).all<Row>()).results.map((r) => [r.id, JSON.parse(String(r.stats))]))
+      : null;
+    for (const row of all) {
+      const own = values ? values.get(row.id) : "war_f" in row ? {} : undefined;
+      if (own) Object.assign(row, own, { rated: 1 });
+    }
+  }
   // Default minimum: a quarter of the most games any team has played in this window.
   const teamGames = config.teamGames
     ? await env.DB.prepare(`SELECT MAX(gp) AS gp FROM team_rows WHERE season = ? AND "window" = ?`).bind(state.season, state.window).first<number>("gp")
@@ -128,7 +140,11 @@ export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> 
 
   const links = Object.keys(tabs).map((tab) => {
     const sortChange = parseState(new URLSearchParams({ tab, side: state.side }), seasons, config);
-    return `<a class="standings-tab${tab === state.tab ? " active" : ""}" href="${href(state, { tab, sort: sortChange.sort, dir: "desc" }, seasons)}">${tabs[tab].label}</a>`;
+    // a tab with its own strength is opened in it, and leaving it returns to the page's default
+    const own = (tabs[tab] as Tab).strength;
+    const strength = own ?? ((tabs[state.tab] as Tab).strength ? config.strength : state.strength);
+    const window = own ? "season" : state.window;
+    return `<a class="standings-tab${tab === state.tab ? " active" : ""}" href="${href(state, { tab, strength, window, sort: sortChange.sort, dir: "desc" }, seasons)}">${tabs[tab].label}</a>`;
   }).join("");
   const sides = tabs[state.tab].sided
     ? `<div class="side-picker">${(["for", "against"] as Side[]).map((side) =>
@@ -141,6 +157,7 @@ export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> 
     <div class="table-meta"><span>${rows.length} rows${mingp ? ` · min ${mingp} GP` : ""}</span><a href="${state.tab === "overview" ? `/${key}` : `/${key}?tab=${state.tab}`}">Clear filters</a></div>
     ${Object.keys(tabs).length > 1 ? `<nav class="standings-tab-picker" aria-label="Column groups">${links}</nav>` : ""}
     ${sides}
+    ${note ? `<p class="subtitle">${note} <a href="/methodology">How it is calculated</a></p>` : ""}
     ${rows.length ? table(config, rows, state, seasons) : `<p class="empty-note">No ${key} match these filters.</p>`}
   `);
 };

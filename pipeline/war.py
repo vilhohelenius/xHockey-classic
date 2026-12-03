@@ -115,13 +115,16 @@ def season(skaters, goalies, teams, ratings, previous=None):
         s[component] = (s[component] - repl * s[toi]) / per_win
         war_columns.append(component)
     s["war"] = s[war_columns].sum(axis=1)
+    ev = ratings[ratings.strength == "ev"].set_index("id").reindex(s.index)
+    s["rapm_off"], s["rapm_def"] = ev.off, -ev["def"]  # per 60; positive is good for both
     g["gaa_gsax"] = g.gsax
     g["gsax"] = (g.gsax - rates["gsax", "G"] * g.toi) / per_win
     g["war"] = g.gsax
 
     keep = ["name", "team", "headshot", "position", "gp", "toi"]  # the group is D, G or else F
     rows = pd.concat([
-        s[keep + ["toi_ev", "toi_pp", "toi_pk", "war", *war_columns, *(f"gaa_{c}" for c in COMPONENTS)]],
+        s[keep + ["toi_ev", "toi_pp", "toi_pk", "war", *war_columns, "rapm_off", "rapm_def",
+           *(f"gaa_{c}" for c in COMPONENTS)]],
         g[keep + ["war", "gsax", "gaa_gsax"]]])
     rows = rows.rename_axis("id").reset_index()
     rows.insert(1, "window", "season")
@@ -132,3 +135,17 @@ def season(skaters, goalies, teams, ratings, previous=None):
     # per 60 minutes, goals above average of a replacement player
     coefficients |= {f"repl_{c}_{group}": rate * 3600 for (c, group), rate in rates.items()}
     return rows, pd.DataFrame([coefficients]), history
+
+
+def team_war(rows):
+    """Team sums by component and position group, indexed by abbreviation.
+
+    ponytail: a traded player's whole season counts for the last team.
+    """
+    skater = rows[rows.position != "G"]
+    out = skater.groupby("team")[COMPONENTS].sum().add_prefix("war_")
+    for group, part in (("f", skater[skater.position != "D"]), ("d", skater[skater.position == "D"]),
+                        ("g", rows[rows.position == "G"])):
+        out[f"war_{group}"] = part.groupby("team").war.sum()
+    out["war"] = rows.groupby("team").war.sum()
+    return out.fillna(0)

@@ -202,3 +202,26 @@ finishing, a known weakness of the published method too.
 
 Cost: WAR adds under a second per season. New D1 rows: `war_rows` 2939 and `war_season` 3; about 900 change
 on a day with games (estimate).
+
+## 2026-12-03 — Phase 3: WAR tabs, methodology page, cards
+
+### Choices
+
+- A **WAR tab** on Players, Goalies and Teams. Players and goalies join `war_rows` by id (about 1000 more rows
+  read per view of that tab only). Team sums are computed in the pipeline into `team_rows` (season, all).
+- Values only for window `season` and strength `all`, otherwise "–". The tab therefore opens at All strengths,
+  also on Teams (whose default is 5on5).
+- **Per 82** is a separate column (`WAR/82`), not a new view: the existing views would also rescale every other tab.
+- RAPM defence is shown with its sign flipped so that positive is better, like every WAR component.
+- Overview section "Wins above replacement": most WAR, best EV defence, best RAPM (at least a quarter of the
+  most even-strength ice time).
+- `/methodology` is linked from the Glossary and from the note above the WAR tables, not from the menu.
+- Column tooltips and the Glossary come from `stats.ts` as before.
+- Team WAR counts a traded player for the latest team. `# ponytail:`
+
+### Validation
+
+All Python tests, `npm run typecheck` and `npm test` (10) pass; the new upsert tables are covered by
+`tests/test_d1.py`, which loops over all tables. Rendered locally: Players WAR at 1280 px light, Teams WAR
+at 375 px dark, Overview at 1280 px dark, Methodology at 375 px light. Not every page was checked in every
+width and theme.

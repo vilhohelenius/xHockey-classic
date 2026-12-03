@@ -45,6 +45,7 @@ export function parseState(q: URLSearchParams, seasons: number[], spec: Spec = T
   const side = pick<Side>(q.get("side"), { for: 1, against: 1 }, "for");
   const { sided, sort: defaultSort, columns: columnsFor } = spec.tabs[tab];
   const columns = columnsFor(side);
+  const strength = spec.tabs[tab].strength ?? spec.strength;
   // Sided tabs store sort keys without the side so For/Against keeps the same column.
   const fallbackSort = sided ? `${defaultSort}_${side}` : defaultSort;
   let sort = (q.get("sort") ?? "").replace(/_(for|against)$/, sided ? `_${side}` : "_$1");
@@ -54,7 +55,7 @@ export function parseState(q: URLSearchParams, seasons: number[], spec: Spec = T
   return {
     spec,
     season: seasons.includes(season) ? season : seasons[0],
-    strength: spec.fixed ? spec.strength : pick(q.get("strength"), STRENGTHS, spec.strength),
+    strength: spec.fixed ? spec.strength : pick(q.get("strength"), STRENGTHS, strength),
     window: spec.fixed ? "season" : pick(q.get("window"), WINDOWS, "season"),
     view: pick<View>(q.get("view"), VIEWS, "total"),
     tab,
