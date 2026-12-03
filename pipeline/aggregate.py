@@ -21,6 +21,7 @@ import adjust  # noqa: E402
 import d1  # noqa: E402
 import features  # noqa: E402
 import outcomes  # noqa: E402
+import rapm  # noqa: E402
 from highlights import highlights  # noqa: E402
 from onice import seconds_on_ice, situation  # noqa: E402
 
@@ -420,7 +421,7 @@ def load_shifts(path):
 
 
 def compute_games(paths):
-    """The per-game results, which never change once computed: [(teams, goalies, skaters, info)]."""
+    """The per-game results, which never change once computed: [(teams, goalies, skaters, stints, info)]."""
     shots = score_shots(paths)
     by_game = dict(tuple(shots.groupby("gameId")))
     out = []
@@ -440,14 +441,15 @@ def compute_games(paths):
                             p["lastName"]["default"], p.get("headshot"), p["positionCode"], p["teamId"])
                            for p in d["rosterSpots"]],
                 "units": {key: dict(stats) for key, stats in units.items()}}
-        out.append((t, goalie_game_score(g), skater_game_score(per_game), info))
+        stints = rapm.game_stints(d, game_shots, shifts, plays_of(d))
+        out.append((t, goalie_game_score(g), skater_game_score(per_game), stints, info))
     return out
 
 
 def game_results(year, paths):
     """compute_games for a season, computing only games that are new or changed since the stored run.
 
-    Returns (teams, goalies, skaters) per-game frames and the info of each game in path order.
+    Returns (teams, goalies, skaters, stints) per-game frames and the info of each game in path order.
     """
     file = ROOT / "data" / "season" / f"games-{year}.pkl"
     code = fingerprint([])
@@ -460,13 +462,13 @@ def game_results(year, paths):
         new = compute_games(stale) if stale else []
         keep = set(stamps) - {int(p.stem) for p in stale}
         frames = []
-        for k in range(3):
+        for k in range(4):
             parts = [g[k] for g in new]
             if store["frames"] is not None:
                 parts.insert(0, store["frames"][k][store["frames"][k].gameId.isin(keep)])
             # game order, so that sums do not depend on when each game was computed
             frames.append(pd.concat(parts, ignore_index=True).sort_values("gameId", kind="stable", ignore_index=True))
-        info = {i: v for i, v in store["info"].items() if i in keep} | {g[3]["id"]: g[3] for g in new}
+        info = {i: v for i, v in store["info"].items() if i in keep} | {g[4]["id"]: g[4] for g in new}
         store = {"code": code, "stamps": stamps, "info": info, "frames": frames}
         file.parent.mkdir(parents=True, exist_ok=True)
         pd.to_pickle(store, file)
@@ -474,8 +476,27 @@ def game_results(year, paths):
     return *store["frames"], [store["info"][int(p.stem)] for p in paths]
 
 
-def season_tables(year, paths):
-    team_games, goalie_games, skater_games, infos = game_results(year, paths)
+def season_rapm(stints, infos, previous):
+    """Long rapm rows of a season: prior-informed and vanilla values per player and state.
+
+    previous: the rows of the season before, or None for the first one, which has no prior.
+    attrs["lines"], the prior's trend lines, are estimated once, from the first two seasons.
+    """
+    groups = {r[0]: "D" if r[4] == "D" else "F" for info in infos for r in info["roster"]}
+    tired = rapm.back_to_backs([(i["id"], i["date"], tuple(i["abbrev"])) for i in infos])
+    vanilla = rapm.fit(stints, groups, tired)
+    final, lines = vanilla, None
+    if previous is not None:
+        lines = previous.attrs["lines"] or rapm.prior_lines(rapm.from_table(previous, "_vanilla"), vanilla)
+        final = rapm.fit(stints, groups, tired, rapm.next_prior(rapm.from_table(previous), lines))
+    out = rapm.table(final, vanilla)
+    out.attrs["lines"] = lines
+    out.attrs["lambdas"] = {m: (vanilla[m].attrs["lambda"], final[m].attrs["lambda"]) for m in rapm.MODELS}
+    return out
+
+
+def season_tables(year, paths, previous=None):
+    team_games, goalie_games, skater_games, stints, infos = game_results(year, paths)
     dates, abbrev, players, last_team, units, surnames = {}, {}, {}, {}, {}, {}
     for info in infos:
         dates[info["id"]] = info["date"]
@@ -503,10 +524,17 @@ def season_tables(year, paths):
         df.insert(0, "team", df.id.map(lambda i: abbrev[last_team[i][1]]))
         df.insert(0, "name", df.id.map(lambda i: players[i][0]))
     lines = line_table(units, surnames, abbrev)
-    for df in (teams, goalies, skaters, lines):
+    ratings = season_rapm(stints, infos, previous)
+    games = skaters[(skaters.window == "season") & (skaters.strength == "all")].set_index("id").gp
+    ratings.insert(0, "window", "season")
+    ratings["gp"] = ratings.id.map(games)
+    ratings.insert(0, "position", ratings.id.map(lambda i: players[i][2]))
+    ratings.insert(0, "team", ratings.id.map(lambda i: abbrev[last_team[i][1]]))
+    ratings.insert(0, "name", ratings.id.map(lambda i: players[i][0]))
+    for df in (teams, goalies, skaters, lines, ratings):
         df.insert(0, "season", year * 10000 + year + 1)
     teams.attrs["through"] = max(dates.values())
-    return teams, goalies, skaters, lines
+    return teams, goalies, skaters, lines, ratings
 
 
 def stamp(path):
@@ -518,7 +546,7 @@ def stamp(path):
 def fingerprint(paths):
     """Changes when a season's result can change: the calculating code, the models or its game files."""
     h = hashlib.sha1()
-    code = [ROOT / "requirements.txt", ROOT / "pipeline" / "aggregate.py", ROOT / "pipeline" / "onice.py"]
+    code = [ROOT / "requirements.txt", *(ROOT / "pipeline" / f for f in ("aggregate.py", "onice.py", "rapm.py"))]
     for file in code + sorted(f for f in (ROOT / "xg").iterdir() if f.is_file()):
         h.update(file.read_bytes())
     for p in paths:
@@ -526,28 +554,34 @@ def fingerprint(paths):
     return h.hexdigest()[:16]
 
 
-def cached_season(year, paths):
-    """season_tables, reused from data/season/ while nothing has changed (finished seasons)."""
-    file = ROOT / "data" / "season" / f"{year}-{fingerprint(paths)}.pkl"
+def cached_season(year, paths, previous=None, chain=""):
+    """season_tables, reused from data/season/ while nothing has changed (finished seasons).
+
+    chain: the key of the season before, as its result is this season's prior. Returns (tables, key).
+    """
+    key = hashlib.sha1((fingerprint(paths) + chain).encode()).hexdigest()[:16]
+    file = ROOT / "data" / "season" / f"{year}-{key}.pkl"
     if file.exists():
-        return pd.read_pickle(file)  # only ever our own output
-    tables = season_tables(year, paths)
+        return pd.read_pickle(file), key  # only ever our own output
+    tables = season_tables(year, paths, previous)
     file.parent.mkdir(parents=True, exist_ok=True)
     for old in file.parent.glob(f"{year}-*.pkl"):
         old.unlink()
     pd.to_pickle(tables, file)
-    return tables
+    return tables, key
 
 
 def main(years):
-    results = []
+    results, previous, chain = [], None, ""
     years = sorted(years)
     for year in years:
         start = time.time()
         paths = sorted((ROOT / "data" / "pbp").glob(f"{year}02*.json"))
         if not paths:
             raise SystemExit(f"no games for {year}: run pipeline/download.py first")
-        results.append(cached_season(year, paths))
+        tables, chain = cached_season(year, paths, previous, chain)
+        previous = tables[-1]  # the RAPM rows
+        results.append(tables)
         print(f"{year}: {len(paths)} games in {time.time() - start:.0f}s", flush=True)
     # only the season still being played gains games; keep the CI cache small
     for year in years[:-1]:

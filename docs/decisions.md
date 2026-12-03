@@ -76,3 +76,78 @@ running season is redone daily. Estimate (not measured): 1–3 min more per dail
 
 One branch and pull request per phase. Phases 1–3 depend on each other and nothing is merged by the agent, so
 each branch starts from the previous one.
+
+## 2026-12-03 — Phase 1: stints and RAPM (`pipeline/rapm.py`)
+
+### Choices
+
+- **Stint:** a run of seconds with the same skaters, goalies, score and period; a faceoff also starts one.
+  Events use the existing convention (an event at t belongs to second t−1).
+- **States:** `ev` equal skaters (5v5, 4v4, 3v3), `pp` more skaters, both with both goalies in net.
+  Short-handed offence is not modelled. `strength()` is unchanged.
+- **One regression per state** with an offence and a defence column per skater; target xGF/60 of the
+  attacking team, weight = stint seconds. The `pp` model gives power-play offence and penalty-kill defence.
+  Defence is an effect on xG *against*: negative is good.
+- **Context:** zone of the opening faceoff (on the fly = baseline), home, score difference (−3…3), skater
+  counts, back-to-back for both teams, and
+  - after a penalty expires during play: a flag for the former power play and one for the former penalty
+    kill, until the next faceoff (own reading of the published "after power play, on the fly");
+  - a power play that starts on the fly from even strength.
+- **Solver:** the normal equations in numpy (`np.linalg.solve`), not `sklearn.Ridge`. Same weighted ridge with
+  an unpenalised intercept, exact and deterministic, and each extra λ in cross-validation costs one solve.
+- **λ:** 5 folds split by game, weighted squared error, 15 values from 10^2.5 to 10^6. Context columns are
+  penalised like players (their samples are large).
+- **Prior:** last season's final value through a linear trend, per state, side and F/D. Even-strength forwards
+  use the published lines; the other six are fitted (weighted by √TOI) on 2024-25 → 2025-26 vanilla values.
+  `# ponytail:` those lines use the second season's own data when rating that season.
+  Players without a previous season (or without time on that side) get prior 0.
+- **Centering:** after the fit, offence and defence are shifted to a TOI-weighted mean of zero.
+  Without this the added priors moved the power-play mean to +0.28.
+- 2024-25 has no prior, so its prior-informed and vanilla values are the same.
+
+### Validation
+
+Stints: seconds by team and strength equal `ice_time()` exactly and stint xG sums to the game's xG
+(float32 tolerance) — `tests/test_rapm.py` on 20 games; a one-off run over all 3068 games had equal total
+seconds in every game. Synthetic recovery: rank correlation above 0.7 required (set bound).
+
+λ: 31623 (`ev`) and 5623 (`pp`) in every season, vanilla and prior-informed; neither on the grid's edge.
+
+Year-to-year correlation (min TOI in both seasons; the 2026-27 minimum is a quarter, as the season is):
+
+| Pair | State, side | n | min | Vanilla | Prior-informed |
+| --- | --- | --- | --- | --- | --- |
+| 24-25 → 25-26 | ev off | 606 | 200 | 0.52 | 0.64 |
+| | ev def | 606 | 200 | 0.36 | 0.47 |
+| | pp off | 290 | 50 | 0.28 | 0.42 |
+| | pk def | 271 | 50 | 0.13 | 0.20 |
+| 25-26 → 26-27 | ev off | 655 | 50 | 0.43 | 0.73 |
+| | ev def | 655 | 50 | 0.30 | 0.53 |
+| | pp off | 337 | 12 | 0.30 | 0.57 |
+| | pk def | 325 | 12 | 0.13 | 0.28 |
+
+The prior-informed numbers are higher partly by construction: the prior is last season's value.
+
+Prior-informed distribution, p1 / p50 / p99 (xG per 60), TOI-weighted mean 0 everywhere:
+
+| | 2024-25 | 2025-26 | 2026-27 |
+| --- | --- | --- | --- |
+| ev off | −0.34 / −0.03 / 0.38 | −0.36 / −0.04 / 0.45 | −0.30 / −0.03 / 0.39 |
+| ev def | −0.26 / 0.00 / 0.32 | −0.32 / 0.00 / 0.33 | −0.26 / 0.01 / 0.30 |
+| pp off | −0.90 / −0.15 / 0.79 | −1.02 / −0.21 / 0.91 | −0.88 / −0.17 / 0.81 |
+| pk def | −0.85 / 0.02 / 0.93 | −0.87 / 0.01 / 1.00 | −0.71 / −0.02 / 0.81 |
+
+Eye test, 2025-26 even-strength off − def, 500+ min: Kyrou, Spence, MacKinnon, Hagel, Fox, Seider, R. Thomas,
+B. Tkachuk, Severson, Novak, McDavid, Wilson. Mostly plausible; single names show the usual RAPM noise.
+Penalty-kill values repeat poorly and should be read with care.
+
+### Cost (local; CI is about 2–3 times slower)
+
+| | Before | After |
+| --- | --- | --- |
+| Cold run, per full season | 76 s | 102–112 s |
+| Daily run (8 new games, 2026-27 now) | 3 s | 12 s; about 25 s expected late in the season |
+| Season cache, gzipped | 8 MB | 10 MB |
+| New D1 rows | – | `rapm_rows` 2659; about 900 change daily |
+
+The first run after merging recomputes everything and creates `rapm_rows`.

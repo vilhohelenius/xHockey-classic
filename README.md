@@ -23,6 +23,10 @@ both data and pages, run the data update first.
 A game's shift chart is used only if every player's ice time matches the boxscore
 within 5 seconds: first the API's chart, else NHL's HTML report.
 
+RAPM (`pipeline/rapm.py`) estimates each skater's effect on expected goals per 60 by ridge regression over
+stints, at even strength, on the power play and on the penalty kill, into `rapm_rows` (not shown on the site
+yet). See `docs/decisions.md`.
+
 The models in `xg/` are copied unchanged from xGoalBoost (see `xg/SOURCE.md`).
 
 ## Validation
@@ -41,6 +45,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python pipeline/download.py 2024 2025 2026    # play-by-play and shifts, cached in data/
 .venv/bin/python pipeline/aggregate.py 2024 2025 2026   # -> data/d1.sql
 .venv/bin/python tests/test_aggregate.py
+.venv/bin/python tests/test_rapm.py
 .venv/bin/python tests/test_highlights.py
 .venv/bin/python tests/test_d1.py
 .venv/bin/python tests/test_download.py
