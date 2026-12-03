@@ -126,7 +126,9 @@ export const tablePage = (config: TablePage): PagesFunction<{ DB: D1Database }> 
 
   const state = parseState(new URL(request.url).searchParams, seasons, config);
   // One stored row holds every strength as JSON; zero values are left out.
-  const stored = (await env.DB.prepare(`SELECT *, json_extract(data, '$."' || ?3 || '"') AS stats FROM ${config.table} WHERE season = ?1 AND "window" = ?2`)
+  // Standings points are stored with all strengths but belong beside every strength.
+  const points = config.key === "teams" ? `, json_extract(data, '$.all.pts') AS pts` : "";
+  const stored = (await env.DB.prepare(`SELECT *${points}, json_extract(data, '$."' || ?3 || '"') AS stats FROM ${config.table} WHERE season = ?1 AND "window" = ?2`)
     .bind(state.season, state.window, state.strength).all<Row>()).results;
   const all: Row[] = stored.map(({ data, stats, ...row }) => ({ ...row, ...JSON.parse(String(stats ?? "{}")), strength: state.strength }));
   // WAR: team values are already in team_rows; players and goalies get theirs from war_rows.
