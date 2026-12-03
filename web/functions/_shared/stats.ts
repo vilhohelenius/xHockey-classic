@@ -57,6 +57,14 @@ const XG_HELP = "Expected goals: the summed probability that each unblocked shot
 const CORSI = "all shot attempts, including missed and blocked ones";
 const FENWICK = "unblocked shot attempts (shots on goal and misses)";
 
+/** Columns the overview's "Full list" links sort by. */
+const POINTS: Column = { key: "pts", label: "PTS", help: "Standings points. All strengths only.", format: "count",
+  value: (r) => (r.strength === "all" ? n(r, "pts") : null) };
+const GF_GAP: Column = { key: "gf_gap", label: "GF%-xGF%", help: "Goal share minus expected goal share. Large gaps tend to shrink.", format: "rate",
+  value: (r) => { const goals = pctOf(r, "goals_for", "goals_against"), expected = pctOf(r, "xg_for", "xg_against"); return goals === null || expected === null ? null : goals - expected; } };
+const PDO: Column = { key: "pdo", label: "PDO", help: "Shooting percentage plus save percentage, on shots on goal.", format: "rate",
+  value: (r) => (n(r, "sog_for") && n(r, "sog_against") ? 100 * (n(r, "goals_for") / n(r, "sog_for") + 1 - n(r, "goals_against") / n(r, "sog_against")) : null) };
+
 const OVERVIEW: Column[] = [
   GP,
   share("xgf_pct", "xGF%", `Share of expected goals: xGF / (xGF + xGA). ${XG_HELP}`, "xg_for", "xg_against"),
@@ -67,6 +75,7 @@ const OVERVIEW: Column[] = [
   share("gf_pct", "GF%", "Share of goals: GF / (GF + GA).", "goals_for", "goals_against"),
   xg("xg_for", "xGF", XG_HELP),
   xg("xg_against", "xGA", "Expected goals against: xG of the opponents' unblocked attempts."),
+  POINTS, GF_GAP, PDO,
 ];
 
 const DANGER = [
@@ -93,6 +102,7 @@ const SHOOTING: Column[] = [
   count("missed_for", "Missed", "Attempts that missed the net."),
   count("blocked_for", "Blocked", "The team's attempts blocked by opponents."),
   xg("xg_for", "xGF", XG_HELP),
+  { key: "gax", label: "G-xGF", help: "Goals for minus expected goals for.", format: "num", value: (r, view) => scaled(n(r, "goals_for") - n(r, "xg_for"), r, view) },
   xg("xg_flurry_for", "Flurry xGF", "xG with rebound sequences discounted: later shots in a flurry only count for the chance that no goal had been scored yet."),
   only5on5(xg("sv_xg_for", "SVA xGF", "Score and venue adjusted xG: weighted to remove the effect of leading, trailing and home ice. 5on5 only.")),
   only5on5(xg("sv_corsi_for", "SVA CF", "Score and venue adjusted shot attempts. 5on5 only.")),
@@ -181,6 +191,8 @@ const REBOUNDS: Column[] = [
   count("unblocked", "Unbl", `Faced ${FENWICK}.`),
   count("rebound", "Reb", "Actual: attempts faced that did not score and led to another shot within 3 seconds. Lower is better."),
   xg("x_rebound", "xReb", "Expected rebounds from the shots faced, from the shot outcome model."),
+  { key: "reb_control", label: "Reb +/-", help: "Rebounds allowed minus expected, per 100 unblocked attempts faced. Lower is better.", format: "rate",
+    value: (r) => (n(r, "unblocked") ? (100 * (n(r, "rebound") - n(r, "x_rebound"))) / n(r, "unblocked") : null) },
   count("froze", "Froze", "Actual: attempts the goalie froze (no 1 second limit, unlike MoneyPuck)."),
   xg("x_froze", "xFroze", "Expected freezes from the shots faced, from the shot outcome model."),
   count("stopped", "Stop", "Attempts faced that ended in another stoppage."),
