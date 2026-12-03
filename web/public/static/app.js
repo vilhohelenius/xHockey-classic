@@ -253,3 +253,22 @@ document.addEventListener("keydown", (e) => {
     e.target.focus();
   }
 });
+
+// Open an ⓘ explanation under its button instead of mid screen (above it when there is no room below).
+// Not CSS anchor positioning: not yet in every browser we serve.
+document.addEventListener("toggle", (e) => {
+  const pop = e.target;
+  if (!pop.matches?.(".help-pop") || e.newState !== "open") return;
+  const at = document.querySelector(`[popovertarget="${pop.id}"]`).getBoundingClientRect();
+  const width = document.documentElement.clientWidth, height = window.innerHeight;
+  pop.style.margin = "0";
+  pop.style.inset = "auto";
+  pop.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - pop.offsetWidth / 2, width - pop.offsetWidth - 8))}px`;
+  const below = at.bottom + 4;
+  pop.style.top = `${below + pop.offsetHeight > height - 8 ? Math.max(8, at.top - pop.offsetHeight - 4) : below}px`;
+}, true);
+// It does not follow its button, so scrolling closes it.
+document.addEventListener("scroll", (e) => {
+  const open = document.querySelector(".help-pop:popover-open");
+  if (open && e.target !== open) open.hidePopover();
+}, true);

@@ -374,7 +374,7 @@ a.filter-btn { text-decoration: none; }
 .help-pop { max-width: min(320px, 90vw); padding: 14px 16px; background: var(--card-bg); color: var(--text); border: 1px solid var(--accent); border-radius: 0 0 24px 0;
   font-family: var(--font-body); font-size: 0.9rem; font-weight: 400; letter-spacing: 0; text-align: left; white-space: normal; }
 .help-pop p { margin: 6px 0 0; }
-.help-pop::backdrop { background: rgba(0, 0, 0, 0.35); }
+.help-pop { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
 
 .stat-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 0 0 24px 0; padding: 12px 16px; }
 .stat-card h2, .stat-card h3 { margin: 0 0 8px; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; border-left: 5px solid var(--accent); padding-left: 8px; }
