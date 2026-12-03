@@ -151,3 +151,54 @@ Penalty-kill values repeat poorly and should be read with care.
 | New D1 rows | – | `rapm_rows` 2659; about 900 change daily |
 
 The first run after merging recomputes everything and creates `rapm_rows`.
+
+## 2026-12-03 — Phase 2: WAR (`pipeline/war.py`)
+
+### Choices
+
+- **Components** (goals above average): `ev_off`, `ev_def`, `pp_off`, `pk_def` = RAPM per 60 × ice time of that
+  state (defence sign flipped); `pen`; `shoot`. Goalies: `xga − goals` from `goalie_rows` (`xg_goalie`).
+- **Penalties:** (drawn − taken) × 2 minutes, against the position group's average per minute of ice time.
+  `# ponytail:` every penalty counts as two minutes. Value of a minute = net goals of power plays per
+  power-play minute, pooled over up to three seasons (about 0.11, as published).
+- **Shooting:** goals − ixG at `ev`, `pp`, `pk` separately, ixG scaled to the league's goals at each strength so
+  the league sums to zero. These use the `strength()` convention (6v5 counts as `ev`), unlike RAPM.
+  Empty-net situations that the existing skater rows include stay in.
+- **Shooting is in every skater's WAR, defencemen included.** HockeyStats' card description leaves finishing
+  out of a defenceman's total; the six-component sum is simpler and checkable. Open to change.
+- **Replacement level:** within each team and position group by ice time per game (ranks as in the table of the
+  published method). The rate of a component is the TOI-weighted goals above average per second of all
+  replacement players, pooled over up to three seasons, separately for F and D. Penalties use the all-strength
+  rank, shooting the even-strength rank. Goalies: third or lower on the team by games.
+  `# ponytail:` a traded player is ranked on the last team with the whole season's ice time.
+- **Goals per win:** Pythagorean W% = GF^k/(GF^k+GA^k), k = 2.022, has slope k/(4g) at GF = GA = g, so one win
+  costs 4g/k goals (g = goals per team and game without empty nets and shootouts).
+- **Position group** is not stored: `position` D, G, otherwise forward.
+- The earlier seasons' penalty and replacement sums travel with the RAPM ratings (`attrs["war"]`), so the season
+  cache chain covers them.
+
+### Validation
+
+| Check | 2024-25 | 2025-26 | 2026-27 (partial) |
+| --- | --- | --- | --- |
+| Components sum to WAR | yes | yes | yes |
+| Goals per win | 5.56 | 5.71 | 5.83 |
+| Replacement skaters (EV rank), mean WAR | 0.008 | −0.009 | −0.006 |
+| Percentile of 0 WAR (200+ min; 50+ in 2026-27) | 31 | 34 | 38 |
+| Team WAR vs points/82, R² | 0.80 | 0.85 | 0.86 |
+| Total WAR, skaters / goalies | 448 / 173 | 457 / 122 | 154 / 31 |
+
+- **Goals per win is above the expected 4.9–5.4.** The formula reproduces the published table's upper end at
+  5.5 goals per game; these seasons score 5.6–5.9 without empty nets, so a win costs more goals.
+- R² is likely optimistic: the xG models were trained on these seasons, and team totals contain the shooting
+  and goaltending that decide games. The published 0.82 is for 2007–21.
+- Goalie WAR before replacement equals `xga − gsax_goals` exactly (`tests/test_war.py`).
+
+Eye test (2025-26): forwards MacKinnon, McDavid, J. Robertson, Caufield, Celebrini, Kucherov, Draisaitl at the
+top; defencemen Schaefer, Werenski, Seider, Bouchard, Q. Hughes, Fox; goalies L. Thompson, Sorokin, Swayman,
+Vasilevskiy. Plausible. Not compared against another site's WAR lists. Full top/bottom lists are in the PR.
+Shooting has the widest spread of the components (sd 0.58 wins vs 0.51 for EV offence), so WAR leans on
+finishing, a known weakness of the published method too.
+
+Cost: WAR adds under a second per season. New D1 rows: `war_rows` 2939 and `war_season` 3; about 900 change
+on a day with games (estimate).

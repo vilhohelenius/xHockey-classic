@@ -58,7 +58,7 @@ jobs:
           key: season-${{ github.run_id }}
           restore-keys: season-
       - run: python pipeline/aggregate.py $SEASONS
-      - run: python tests/test_aggregate.py && python tests/test_rapm.py && python tests/test_highlights.py && python tests/test_d1.py && python tests/test_download.py
+      - run: python tests/test_aggregate.py && python tests/test_rapm.py && python tests/test_war.py && python tests/test_highlights.py && python tests/test_d1.py && python tests/test_download.py
       - name: Sync D1
         working-directory: web
         env:

@@ -22,6 +22,7 @@ import d1  # noqa: E402
 import features  # noqa: E402
 import outcomes  # noqa: E402
 import rapm  # noqa: E402
+import war  # noqa: E402
 from highlights import highlights  # noqa: E402
 from onice import seconds_on_ice, situation  # noqa: E402
 
@@ -436,6 +437,8 @@ def compute_games(paths):
         t, g, per_game = (frame(x, gid).groupby(["id", "gameId", "strength"], as_index=False).sum(min_count=1)
                           for x in (t, g, rows))
         info = {"id": gid, "date": d["gameDate"], "shifts": bool(shifts),
+                "score": {d[side]["id"]: d[side]["score"] for side in ("homeTeam", "awayTeam")},
+                "end": d.get("gameOutcome", {}).get("lastPeriodType", "REG"),
                 "abbrev": {d[side]["id"]: d[side]["abbrev"] for side in ("homeTeam", "awayTeam")},
                 "roster": [(p["playerId"], f"{p['firstName']['default']} {p['lastName']['default']}",
                             p["lastName"]["default"], p.get("headshot"), p["positionCode"], p["teamId"])
@@ -531,10 +534,14 @@ def season_tables(year, paths, previous=None):
     ratings.insert(0, "position", ratings.id.map(lambda i: players[i][2]))
     ratings.insert(0, "team", ratings.id.map(lambda i: abbrev[last_team[i][1]]))
     ratings.insert(0, "name", ratings.id.map(lambda i: players[i][0]))
-    for df in (teams, goalies, skaters, lines, ratings):
+    wins, coefficients, history = war.season(skaters, goalies, teams, ratings,
+                                             previous.attrs["war"] if previous is not None else None)
+    ratings.attrs["war"] = history  # carried to the next season with the ratings
+    coefficients["lambda_ev"], coefficients["lambda_pp"] = (ratings.attrs["lambdas"][m][1] for m in rapm.MODELS)
+    for df in (teams, goalies, skaters, lines, ratings, wins, coefficients):
         df.insert(0, "season", year * 10000 + year + 1)
     teams.attrs["through"] = max(dates.values())
-    return teams, goalies, skaters, lines, ratings
+    return teams, goalies, skaters, lines, ratings, wins, coefficients
 
 
 def stamp(path):
@@ -546,7 +553,7 @@ def stamp(path):
 def fingerprint(paths):
     """Changes when a season's result can change: the calculating code, the models or its game files."""
     h = hashlib.sha1()
-    code = [ROOT / "requirements.txt", *(ROOT / "pipeline" / f for f in ("aggregate.py", "onice.py", "rapm.py"))]
+    code = [ROOT / "requirements.txt", *(ROOT / "pipeline" / f for f in ("aggregate.py", "onice.py", "rapm.py", "war.py"))]
     for file in code + sorted(f for f in (ROOT / "xg").iterdir() if f.is_file()):
         h.update(file.read_bytes())
     for p in paths:
@@ -580,7 +587,7 @@ def main(years):
         if not paths:
             raise SystemExit(f"no games for {year}: run pipeline/download.py first")
         tables, chain = cached_season(year, paths, previous, chain)
-        previous = tables[-1]  # the RAPM rows
+        previous = tables[4]  # the RAPM rows
         results.append(tables)
         print(f"{year}: {len(paths)} games in {time.time() - start:.0f}s", flush=True)
     # only the season still being played gains games; keep the CI cache small
