@@ -1,5 +1,5 @@
 // Starts the daily data update. GitHub's own schedule can run hours late or not at all.
-const URL_ = "https://api.github.com/repos/vilhohelenius/xHockey/actions/workflows/update.yml/dispatches";
+const URL_ = "https://api.github.com/repos/vilhohelenius/xHockey-classic/actions/workflows/update.yml/dispatches";
 
 export const isNine = (time) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Helsinki", hour: "numeric", hourCycle: "h23" }).format(time) === "09";

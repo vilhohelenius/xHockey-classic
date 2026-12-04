@@ -364,3 +364,7 @@ value (longer is better, also for goals against); the star marks the best. Every
   recreates (new column `headshot`).
 - Every "Full list" link opens its table sorted by the listed number. New columns for that: team PTS, GF%-xGF%,
   PDO and G-xGF, goalie Reb +/-.
+
+## Repository renamed (2026-12-04)
+- The repository is now `vilhohelenius/xHockey-classic`; the name `xHockey` is reserved for a combined app, so nothing may
+  rely on GitHub's redirect. The site, Pages project and D1 database keep their names.
