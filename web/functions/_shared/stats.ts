@@ -237,6 +237,8 @@ const SKATER_OTHER: Column[] = [
   GP,
   share("fo_pct", "FO%", "Share of faceoffs won.", "faceoffs_won", "faceoffs_lost"),
   sum("faceoffs", "FO", "Faceoffs taken.", ["faceoffs_won", "faceoffs_lost"]),
+  { key: "fo_pct_q", label: "FO% 5+", help: "Share of faceoffs won, only for players taking at least 5 per game played.", format: "pct",
+    value: (r) => (n(r, "gp") && n(r, "faceoffs_won") + n(r, "faceoffs_lost") >= 5 * n(r, "gp") ? pctOf(r, "faceoffs_won", "faceoffs_lost") : null) },
   count("hits", "Hits", "Hits delivered."),
   count("blocks", "Blocks", "Opponents' shot attempts blocked."),
   count("takeaways", "Take", "Takeaways. Recorded by hand and varies between arenas."),

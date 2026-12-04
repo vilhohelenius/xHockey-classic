@@ -125,9 +125,12 @@ def highlights(teams, goalies, skaters, through, war=None):
     pdo = 100 * (five.goals_for / five.sog_for + 1 - five.goals_against / five.sog_against)
     card("PDO", "Shooting plus save percentage at 5on5.", "/teams?sort=pdo", five, pdo, "{:.1f}",
          lambda _, r: "5on5 shooting + save %", top=5)
-    faceoffs = 100 * every.faceoffs_won_for / (every.faceoffs_won_for + every.faceoffs_won_against)
-    card("Faceoffs", "Share of faceoffs won.", "/teams?strength=all&tab=other&sort=fo_pct", every, faceoffs, "{:.1f}%",
-         lambda _, r: "All strengths", top=5)
+    # at least 5 draws per game played, so a few lucky ones do not top the list (column "fo_pct_q" on the web)
+    regular = skater[skater.gp >= round(every.gp.max() / 4)]
+    taken = regular.faceoffs_won + regular.faceoffs_lost
+    regular, taken = regular[taken >= 5 * regular.gp], taken[taken >= 5 * regular.gp]
+    card("Faceoffs", "Share of faceoffs won.", "/players?tab=other&sort=fo_pct_q", regular, 100 * regular.faceoffs_won / taken, "{:.1f}%",
+         lambda key, r: f"{taken[key]:.0f} faceoffs", top=5)
     card("Rebound chances", "Rebound attempts per 60.", "/teams?strength=all&tab=outcomes&view=p60&sort=rebound_shots_for",
          every, every.rebound_shots_for / every.toi * 3600, "{:.2f}", lambda _, r: "Per 60", top=5)
     return pd.DataFrame(rows)

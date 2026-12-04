@@ -13,7 +13,7 @@ const LEADERS: [string, [string, string][]][] = [
   ["Goalies", [["Above expected", "Goalies above expected"], ["Below expected", "Goalies below expected"], ["Rebounds", "Best rebound control"]]],
   ["Teams", [["Points", "Most points"], ["xG share", "Best expected goal share"], ["High danger", "Most high danger chances"], ["Power play", "Best power play"], ["Penalty kill", "Best penalty kill"]]],
 ];
-const MORE = ["Points", "Goals", "Penalties drawn", "Hits", "Blocked shots", "PDO", "Faceoffs", "Rebound chances"];
+const MORE = ["Points", "Goals", "Penalties drawn", "Hits", "Blocked shots", "Faceoffs", "PDO", "Rebound chances"];
 
 const logo = (abbrev: string, size: number) => ["light", "dark"].map((theme) =>
   `<img class="sc-logo-${theme}" src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(abbrev)}_${theme}.svg" alt="" width="${size}" height="${size}" loading="lazy">`).join("");
